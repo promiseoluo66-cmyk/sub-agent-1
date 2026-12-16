@@ -1,0 +1,60 @@
+name: sub-agent
+on:
+  repository_dispatch:
+    types: [run_task, continue_loop]
+  workflow_dispatch:
+concurrency:
+  group: sub-agent-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install tools
+        run: |
+          pip install requests openai skeletree
+          curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Run worker
+        id: worker
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          TASK: ${{ github.event.client_payload.task || '' }}
+          EVENT: ${{ github.event.action || 'manual' }}
+        run: python worker_loop.py
+      - name: Commit state (always)
+        if: always()
+        run: |
+          git config user.name "agent-bot"
+          git config user.email "agent-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "state: $(date -u +%FT%TZ)"
+          git pull --rebase || true
+          git push
+      - name: Continue loop
+        if: steps.worker.outputs.action == 'continue'
+        uses: peter-evans/repository-dispatch@v4
+        with:
+          token: ${{ secrets.GH_PAT }}
+          repository: ${{ github.repository }}
+          event-type: continue_loop
+          client-payload: '{"ref": "main"}'
+      - name: Report to boss
+        if: steps.worker.outputs.action == 'report'
+        uses: peter-evans/repository-dispatch@v4
+        with:
+          token: ${{ secrets.GH_PAT }}
+          repository: ${{ github.repository_owner }}/main-boss
+          event-type: agent_report
+          client-payload: ${{ steps.worker.outputs.report_payload }}
