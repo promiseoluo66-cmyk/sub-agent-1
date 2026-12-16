@@ -80,8 +80,23 @@ def add_usage(state, usage):
     state["token_usage"]["input"] += usage.prompt_tokens or 0
     state["token_usage"]["output"] += usage.completion_tokens or 0
 
-def call_llm(system, user, max_tokens, thinking=False, json_mode=True):
-    kwargs = dict(
+def extract_json(text):
+    t = text.strip()
+    if t.startswith("```"):
+        lines = t.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        t = "\n".join(lines).strip()
+    s = t.find("{")
+    e = t.rfind("}")
+    if s != -1 and e != -1 and e > s:
+        t = t[s:e+1]
+    return t
+
+def call_llm(system, user, max_tokens):
+    r = client.chat.completions.create(
         model=LLM_MODEL,
         messages=[
             {"role": "system", "content": system},
@@ -90,18 +105,6 @@ def call_llm(system, user, max_tokens, thinking=False, json_mode=True):
         max_tokens=max_tokens,
         temperature=0.2,
     )
-    if json_mode:
-        kwargs["response_format"] = {"type": "json_object"}
-    kwargs["extra_body"] = {"thinking": {"type": "enabled" if thinking else "disabled"}}
-    try:
-        r = client.chat.completions.create(**kwargs)
-    except Exception:
-        kwargs.pop("extra_body", None)
-        try:
-            r = client.chat.completions.create(**kwargs)
-        except Exception:
-            kwargs.pop("response_format", None)
-            r = client.chat.completions.create(**kwargs)
     return r.choices[0].message.content, r.usage
 
 def run_cmd(cmd, timeout=300):
@@ -140,8 +143,8 @@ def build_builder_context(state, step):
 
 def planner(state):
     prompt = json.dumps({"goal": state["goal"], "repo_map": repo_map(), "done_md": load_done_md()})
-    out, usage = call_llm(PLANNER_SYSTEM, prompt, max_tokens=1024, thinking=True, json_mode=True)
-    data = json.loads(out)
+    out, usage = call_llm(PLANNER_SYSTEM, prompt, max_tokens=1024)
+    data = json.loads(extract_json(out))
     steps = data["steps"][:5]
     for s in steps:
         s.setdefault("attempts", 0)
@@ -150,8 +153,8 @@ def planner(state):
     return steps, usage
 
 def builder(state, step):
-    out, usage = call_llm(BUILDER_SYSTEM, build_builder_context(state, step), max_tokens=4096, thinking=False, json_mode=True)
-    data = json.loads(out)
+    out, usage = call_llm(BUILDER_SYSTEM, build_builder_context(state, step), max_tokens=4096)
+    data = json.loads(extract_json(out))
     path, content = data["path"], data["content"]
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w") as f:
