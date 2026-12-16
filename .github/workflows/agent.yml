@@ -19,8 +19,9 @@ jobs:
           python-version: "3.11"
       - name: Install tools
         run: |
-          pip install requests openai skeletree
-          curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh
+          pip install requests openai
+          pip install skeletree || true
+          curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh || true
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Run worker
         id: worker
@@ -44,7 +45,7 @@ jobs:
           git push
       - name: Continue loop
         if: steps.worker.outputs.action == 'continue'
-        uses: peter-evans/repository-dispatch@v4
+        uses: peter-evans/repository-dispatch@v3
         with:
           token: ${{ secrets.GH_PAT }}
           repository: ${{ github.repository }}
@@ -52,7 +53,7 @@ jobs:
           client-payload: '{"ref": "main"}'
       - name: Report to boss
         if: steps.worker.outputs.action == 'report'
-        uses: peter-evans/repository-dispatch@v4
+        uses: peter-evans/repository-dispatch@v3
         with:
           token: ${{ secrets.GH_PAT }}
           repository: ${{ github.repository_owner }}/main-boss
