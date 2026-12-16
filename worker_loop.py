@@ -3,24 +3,24 @@ import os, json, subprocess, shutil, uuid, datetime, sys
 from openai import OpenAI
 
 LLM_API_KEY = os.environ["LLM_API_KEY"]
-LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.deepseek.com")
-LLM_MODEL = os.environ.get("LLM_MODEL", "deepseek-chat")
+LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1")
+LLM_MODEL = os.environ.get("LLM_MODEL", "deepseek-v4.1-flash")
 GH_PAT = os.environ["GH_PAT"]
 OWNER = os.environ["REPO_OWNER"]
 REPO_NAME = os.environ["GITHUB_REPOSITORY"].split("/")[-1]
 AGENT_ID = REPO_NAME.replace("sub-agent-", "")
-TASK = os.environ.get("TASK", "")
+TASK = os.environ.get("TASK", "").strip()
 EVENT = os.environ.get("EVENT", "run_task")
 STATE_PATH = "state.json"
 
 client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL)
 
-PLANNER_SYSTEM = """You are the Planner. Emit 3–5 steps. Each step must produce at least one complete verifiable file.
+PLANNER_SYSTEM = """You are the Planner. Emit 1-5 steps. Each step must produce at least one complete verifiable file.
 Each step must have a shell `verify` command that exits 0 on success.
 Use the repo map to understand existing symbols; do not re-plan work already done.
 If done.md has a done_commands block, map those checks into the final steps.
 Output ONLY JSON: {"steps":[{"id":1,"title":"...","target_file":"...","verify":"..."}]}
-Rules: 3–5 steps. Never more. Never one-line steps. If the whole goal fits in one file, emit 1 step. No prose. JSON only."""
+Rules: 1-5 steps. Never more. Never one-line steps. No prose. JSON only."""
 
 BUILDER_SYSTEM = """You are the Builder. Produce the file for the current step.
 Output ONLY JSON: {"path":"...","content":"...","done":true}
@@ -53,6 +53,26 @@ def save_state(state):
         json.dump(state, f, indent=2)
     os.replace(tmp, STATE_PATH)
 
+def fresh_state(task):
+    return {
+        "task_id": str(uuid.uuid4()),
+        "goal": task,
+        "status": "pending",
+        "steps": [],
+        "max_step_retries": 3,
+        "relay_count": 0,
+        "max_relays": 20,
+        "max_total_hours": 12,
+        "max_steps_per_run": 40,
+        "max_total_steps": 120,
+        "token_budget": 3000000,
+        "started_at": now(),
+        "last_updated": now(),
+        "blocked_reason": None,
+        "history": [],
+        "token_usage": {"input": 0, "output": 0},
+    }
+
 def add_usage(state, usage):
     if usage is None:
         return
@@ -73,7 +93,15 @@ def call_llm(system, user, max_tokens, thinking=False, json_mode=True):
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
     kwargs["extra_body"] = {"thinking": {"type": "enabled" if thinking else "disabled"}}
-    r = client.chat.completions.create(**kwargs)
+    try:
+        r = client.chat.completions.create(**kwargs)
+    except Exception:
+        kwargs.pop("extra_body", None)
+        try:
+            r = client.chat.completions.create(**kwargs)
+        except Exception:
+            kwargs.pop("response_format", None)
+            r = client.chat.completions.create(**kwargs)
     return r.choices[0].message.content, r.usage
 
 def run_cmd(cmd, timeout=300):
@@ -163,28 +191,15 @@ def emit_report(state):
 
 def main():
     state = load_state()
-    if state is None:
+
+    if EVENT == "run_task" and TASK:
+        state = fresh_state(TASK)
+        save_state(state)
+    elif state is None or not state.get("goal"):
         if not TASK:
-            print("no TASK and no state.json", file=sys.stderr)
+            print("no TASK and no valid state.json", file=sys.stderr)
             sys.exit(1)
-        state = {
-            "task_id": str(uuid.uuid4()),
-            "goal": TASK,
-            "status": "pending",
-            "steps": [],
-            "max_step_retries": 3,
-            "relay_count": 0,
-            "max_relays": 20,
-            "max_total_hours": 12,
-            "max_steps_per_run": 40,
-            "max_total_steps": 120,
-            "token_budget": 3000000,
-            "started_at": now(),
-            "last_updated": now(),
-            "blocked_reason": None,
-            "history": [],
-            "token_usage": {"input": 0, "output": 0},
-        }
+        state = fresh_state(TASK)
         save_state(state)
 
     if state["status"] in ("completed", "blocked"):
