@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-import os, json, subprocess, shutil, uuid, datetime, sys
+import os, json, subprocess, shutil, uuid, datetime, sys, re
+from pathlib import Path, PurePosixPath
 from openai import OpenAI
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
@@ -10,7 +11,8 @@ OWNER = os.environ["REPO_OWNER"]
 REPO_NAME = os.environ["GITHUB_REPOSITORY"].split("/")[-1]
 AGENT_ID = REPO_NAME.replace("sub-agent-", "")
 TASK = os.environ.get("TASK", "").strip()
-EVENT = os.environ.get("EVENT", "run_task")
+TASK_ID = os.environ.get("TASK_ID", "").strip()
+EVENT = os.environ.get("EVENT", "manual")
 STATE_PATH = "state.json"
 
 client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL)
@@ -29,7 +31,60 @@ If `last_error` is present, fix that error. Do not restate the whole task.
 Only create/modify the current step's target file."""
 
 def now():
-    return datetime.datetime.utcnow().isoformat() + "Z"
+    return datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def parse_time(value):
+    if not value:
+        raise ValueError("missing timestamp")
+    parsed = datetime.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+    return parsed.astimezone(datetime.timezone.utc)
+
+
+def safe_target_path(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("target_file must be a non-empty relative path")
+    raw = value.strip()
+    if "\\" in raw or raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
+        raise ValueError(f"unsafe target_file path: {raw!r}")
+    pure = PurePosixPath(raw)
+    if any(part in ("", ".", "..") for part in pure.parts):
+        raise ValueError(f"unsafe target_file path: {raw!r}")
+    normalized = pure.as_posix()
+    if normalized in {"state.json", "state.json.tmp", "repo_map.md", "done.md"} or normalized.startswith(".git/"):
+        raise ValueError(f"target_file is reserved: {normalized}")
+    root = Path.cwd().resolve()
+    destination = (root / normalized).resolve()
+    if destination != root and root not in destination.parents:
+        raise ValueError(f"target_file escapes repository: {normalized}")
+    return normalized
+
+
+def validate_plan(steps):
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 5:
+        raise ValueError("Planner must return between 1 and 5 steps")
+    seen_ids = set()
+    seen_paths = set()
+    for index, step in enumerate(steps, start=1):
+        if not isinstance(step, dict):
+            raise ValueError(f"Planner step {index} must be an object")
+        step_id = str(step.get("id", index))
+        if step_id in seen_ids:
+            raise ValueError(f"duplicate Planner step id: {step_id}")
+        seen_ids.add(step_id)
+        target = safe_target_path(step.get("target_file"))
+        if target in seen_paths:
+            raise ValueError(f"duplicate target_file in plan: {target}")
+        seen_paths.add(target)
+        step["target_file"] = target
+        if not isinstance(step.get("verify"), str) or not step["verify"].strip():
+            raise ValueError(f"step {step_id} must define a verification command")
+        step.setdefault("attempts", 0)
+        step.setdefault("done", False)
+        step.setdefault("last_error", None)
+    return steps
 
 def set_output(key, value):
     with open(os.environ["GITHUB_OUTPUT"], "a") as f:
@@ -53,9 +108,9 @@ def save_state(state):
         json.dump(state, f, indent=2)
     os.replace(tmp, STATE_PATH)
 
-def fresh_state(task):
+def fresh_state(task, task_id):
     return {
-        "task_id": str(uuid.uuid4()),
+        "task_id": task_id,
         "goal": task,
         "status": "pending",
         "steps": [],
@@ -65,6 +120,7 @@ def fresh_state(task):
         "max_total_hours": 12,
         "max_steps_per_run": 40,
         "max_total_steps": 120,
+        "total_steps_executed": 0,
         "token_budget": 3000000,
         "started_at": now(),
         "last_updated": now(),
@@ -145,20 +201,22 @@ def planner(state):
     prompt = json.dumps({"goal": state["goal"], "repo_map": repo_map(), "done_md": load_done_md()})
     out, usage = call_llm(PLANNER_SYSTEM, prompt, max_tokens=1024)
     data = json.loads(extract_json(out))
-    steps = data["steps"][:5]
-    for s in steps:
-        s.setdefault("attempts", 0)
-        s.setdefault("done", False)
-        s.setdefault("last_error", None)
+    steps = validate_plan(data.get("steps"))
     return steps, usage
 
 def builder(state, step):
     out, usage = call_llm(BUILDER_SYSTEM, build_builder_context(state, step), max_tokens=4096)
     data = json.loads(extract_json(out))
-    path, content = data["path"], data["content"]
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w") as f:
-        f.write(content)
+    expected = safe_target_path(step.get("target_file"))
+    path = safe_target_path(data.get("path"))
+    if path != expected:
+        raise ValueError(f"Builder path mismatch: expected {expected!r}, received {path!r}")
+    content = data.get("content")
+    if not isinstance(content, str):
+        raise ValueError("Builder content must be a string")
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(content, encoding="utf-8")
     return path, usage
 
 def enforce_target_files(allowed):
@@ -183,6 +241,8 @@ def emit_report(state):
     set_output("action", "report")
     set_multiline_output("report_payload", json.dumps({
         "agent_id": AGENT_ID,
+        "task_id": state["task_id"],
+        "source_repo": os.environ["GITHUB_REPOSITORY"],
         "status": state["status"],
         "steps_done": sum(1 for s in state["steps"] if s["done"]),
         "steps_total": len(state["steps"]),
@@ -195,15 +255,44 @@ def emit_report(state):
 def main():
     state = load_state()
 
-    if EVENT == "run_task" and TASK:
-        state = fresh_state(TASK)
-        save_state(state)
-    elif state is None or not state.get("goal"):
-        if not TASK:
-            print("no TASK and no valid state.json", file=sys.stderr)
-            sys.exit(1)
-        state = fresh_state(TASK)
-        save_state(state)
+    if EVENT == "run_task":
+        if not TASK or not TASK_ID:
+            raise RuntimeError("run_task requires both task and task_id")
+        if state:
+            current_status = state.get("status")
+            if state.get("task_id") == TASK_ID:
+                if state.get("goal") != TASK:
+                    raise RuntimeError("duplicate task_id received with a different task body")
+                print(f"resuming duplicate delivery for task {TASK_ID}")
+            elif current_status not in ("completed", "blocked"):
+                raise RuntimeError(
+                    f"refusing task {TASK_ID}: task {state.get('task_id')} is still {current_status}"
+                )
+            else:
+                state = fresh_state(TASK, TASK_ID)
+                save_state(state)
+        else:
+            state = fresh_state(TASK, TASK_ID)
+            save_state(state)
+    elif EVENT == "continue_loop":
+        if not state or not state.get("goal"):
+            raise RuntimeError("continue_loop received but no recoverable state.json exists")
+        if not TASK_ID or TASK_ID != state.get("task_id"):
+            raise RuntimeError("continue_loop task_id does not match persisted state")
+        if state.get("status") in ("completed", "blocked"):
+            emit_report(state)
+            return
+        last_updated = parse_time(state.get("last_updated"))
+        age_hours = (datetime.datetime.now(datetime.timezone.utc) - last_updated).total_seconds() / 3600
+        max_hours = float(state.get("max_total_hours", 12))
+        if age_hours > max_hours:
+            state["status"] = "blocked"
+            state["blocked_reason"] = f"stale task state: last updated {age_hours:.1f} hours ago"
+            save_state(state)
+            emit_report(state)
+            return
+    else:
+        raise RuntimeError(f"unsupported workflow event {EVENT!r}; use run_task or continue_loop")
 
     if state["status"] in ("completed", "blocked"):
         emit_report(state)
@@ -216,8 +305,8 @@ def main():
         state["status"] = "in_progress"
         save_state(state)
 
-    started = datetime.datetime.fromisoformat(state["started_at"].rstrip("Z"))
-    max_hours = state.get("max_total_hours", 12)
+    started = parse_time(state["started_at"])
+    max_hours = float(state.get("max_total_hours", 12))
     steps_this_run = 0
 
     for step in state["steps"]:
@@ -225,23 +314,38 @@ def main():
             continue
         if steps_this_run >= state.get("max_steps_per_run", 40):
             break
-        if (datetime.datetime.utcnow() - started).total_seconds() / 3600 > max_hours:
+        if (datetime.datetime.now(datetime.timezone.utc) - started).total_seconds() / 3600 > max_hours:
             state["status"] = "blocked"
             state["blocked_reason"] = "max_total_hours exceeded"
             break
         used = state["token_usage"]["input"] + state["token_usage"]["output"]
-        if used > state.get("token_budget", 3000000):
+        if used >= state.get("token_budget", 3000000):
             state["status"] = "blocked"
             state["blocked_reason"] = "token_budget exceeded"
             break
 
         while step["attempts"] < state.get("max_step_retries", 3):
+            if state.get("total_steps_executed", 0) >= state.get("max_total_steps", 120):
+                state["status"] = "blocked"
+                state["blocked_reason"] = "max_total_steps exceeded"
+                save_state(state)
+                break
+            if steps_this_run >= state.get("max_steps_per_run", 40):
+                break
             step["attempts"] += 1
+            state["total_steps_executed"] = state.get("total_steps_executed", 0) + 1
+            steps_this_run += 1
+            save_state(state)
             try:
                 path, usage = builder(state, step)
                 add_usage(state, usage)
-                enforce_target_files({path})
-                rc, out = run_cmd(step.get("verify") or "true")
+                if state["token_usage"]["input"] + state["token_usage"]["output"] > state.get("token_budget", 3000000):
+                    state["status"] = "blocked"
+                    state["blocked_reason"] = "token_budget exceeded after Builder call"
+                    save_state(state)
+                    break
+                enforce_target_files({s["target_file"] for s in state["steps"]})
+                rc, out = run_cmd(step["verify"])
                 if rc == 0:
                     step["done"] = True
                     step["last_error"] = None
@@ -284,6 +388,7 @@ def main():
             emit_report(state)
         else:
             save_state(state)
+            set_output("continue_payload", json.dumps({"task_id": state["task_id"], "ref": "main"}))
             set_output("action", "continue")
 
 if __name__ == "__main__":
