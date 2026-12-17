@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-import os, json, subprocess, shutil, uuid, datetime, sys, re
+import os, json, subprocess, shutil, uuid, datetime, sys, re, time
 from pathlib import Path, PurePosixPath
-from openai import OpenAI
+from openai import OpenAI, APIStatusError, APIConnectionError, APITimeoutError
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -228,12 +228,97 @@ def build_builder_context(state, step):
         "last_error": step.get("last_error"),
     })
 
-def planner(state):
+def safe_response_excerpt(value, limit=1000):
+    text = str(value or "")
+    text = re.sub(
+        r"(?i)(api[_-]?key|authorization|bearer|access[_-]?token)(\\s*[:=]\\s*)[^\\s,;]+",
+        r"\\1\\2[REDACTED]",
+        text,
+    )
+    text = "".join(ch if ch.isprintable() or ch in "\\n\\t" else " " for ch in text)
+    return text[:limit]
+
+
+def planner(state, max_attempts=3):
     prompt = json.dumps({"goal": state["goal"], "repo_map": repo_map(), "done_md": load_done_md()})
-    out, usage = call_llm(PLANNER_SYSTEM, prompt, max_tokens=1024)
-    data = json.loads(extract_json(out))
-    steps = validate_plan(data.get("steps"))
-    return steps, usage
+    last_error = "unknown Planner error"
+
+    for attempt in range(1, max_attempts + 1):
+        raw = None
+        status = None
+        content_type = "unknown"
+        response_body = ""
+        try:
+            raw = client.chat.completions.with_raw_response.create(
+                model=LLM_MODEL,
+                messages=[
+                    {"role": "system", "content": PLANNER_SYSTEM},
+                    {"role": "user", "content": prompt},
+                ],
+                max_tokens=1024,
+                temperature=0.2,
+            )
+            status = raw.status_code
+            content_type = raw.headers.get("content-type", "unknown")
+            response_body = raw.text or ""
+            response = raw.parse()
+
+            usage = response.usage
+            add_usage(state, usage)
+            save_state(state)
+
+            if not response.choices:
+                raise ValueError("Planner API response contained no choices")
+            out = response.choices[0].message.content
+            if not isinstance(out, str) or not out.strip():
+                raise ValueError("Planner returned empty message content")
+
+            try:
+                data = json.loads(extract_json(out))
+            except (json.JSONDecodeError, TypeError) as exc:
+                raise ValueError(f"Planner returned invalid JSON: {exc}") from exc
+
+            steps = validate_plan(data.get("steps") if isinstance(data, dict) else None)
+            print(
+                f"[planner] success attempt={attempt}/{max_attempts} "
+                f"http_status={status} content_type={content_type}"
+            )
+            return steps
+
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            error_response = getattr(exc, "response", None)
+            if error_response is not None:
+                status = getattr(error_response, "status_code", status)
+                headers = getattr(error_response, "headers", {})
+                content_type = headers.get("content-type", content_type)
+                try:
+                    response_body = error_response.text or response_body
+                except Exception:
+                    pass
+            if not response_body:
+                response_body = getattr(exc, "body", "") or ""
+
+            excerpt = safe_response_excerpt(response_body)
+            print(
+                f"[planner] attempt={attempt}/{max_attempts} failed "
+                f"http_status={status if status is not None else 'unavailable'} "
+                f"content_type={content_type} error={safe_response_excerpt(last_error, 300)} "
+                f"response_body={excerpt!r}"
+            )
+
+            retryable = True
+            if isinstance(exc, APIStatusError):
+                retryable = status in (408, 409, 429) or (isinstance(status, int) and status >= 500)
+            if attempt >= max_attempts or not retryable:
+                break
+            delay = min(2 ** (attempt - 1), 8)
+            print(f"[planner] retrying after {delay}s")
+            time.sleep(delay)
+
+    raise RuntimeError(
+        f"Planner failed after {attempt} attempt(s): {safe_response_excerpt(last_error, 300)}"
+    )
 
 def builder(state, step):
     out, usage = call_llm(BUILDER_SYSTEM, build_builder_context(state, step), max_tokens=4096)
@@ -345,11 +430,22 @@ def main():
         return
 
     if not state["steps"]:
-        steps, usage = planner(state)
-        add_usage(state, usage)
-        state["steps"] = steps
-        state["status"] = "in_progress"
-        save_state(state)
+        try:
+            state["steps"] = planner(state, max_attempts=3)
+            state["status"] = "in_progress"
+            state["blocked_reason"] = None
+            save_state(state)
+        except Exception as exc:
+            state["status"] = "blocked"
+            state["blocked_reason"] = f"Planner failed: {safe_response_excerpt(exc, 500)}"
+            state.setdefault("history", []).append({
+                "event": "planner_failed",
+                "ts": now(),
+                "reason": state["blocked_reason"],
+            })
+            save_state(state)
+            emit_report(state)
+            return
 
     started = parse_time(state["started_at"])
     max_hours = float(state.get("max_total_hours", 12))
