@@ -351,7 +351,6 @@ def main():
                     step["last_error"] = None
                     state["history"].append({"step": step["id"], "event": "done", "ts": now()})
                     save_state(state)
-                    steps_this_run += 1
                     break
                 step["last_error"] = out[-1500:]
             except Exception as e:
@@ -360,6 +359,8 @@ def main():
         else:
             state["status"] = "blocked"
             state["blocked_reason"] = f"step {step['id']} failed: {step.get('last_error','')[:200]}"
+            break
+        if state["status"] == "blocked":
             break
 
     if state["status"] == "in_progress" and all(s["done"] for s in state["steps"]):
