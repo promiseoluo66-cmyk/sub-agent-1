@@ -263,9 +263,27 @@ def main():
                     raise RuntimeError("duplicate task_id received with a different task body")
                 print(f"resuming duplicate delivery for task {TASK_ID}")
             elif current_status not in ("completed", "blocked"):
-                raise RuntimeError(
-                    f"refusing task {TASK_ID}: task {state.get('task_id')} is still {current_status}"
+                current_time = datetime.datetime.now(datetime.timezone.utc)
+                stale_hours = max(
+                    (current_time - parse_time(state.get("last_updated"))).total_seconds() / 3600,
+                    (current_time - parse_time(state.get("started_at"))).total_seconds() / 3600,
                 )
+                allowed_hours = float(state.get("max_total_hours", 12))
+                if stale_hours <= allowed_hours:
+                    raise RuntimeError(
+                        f"refusing task {TASK_ID}: task {state.get('task_id')} is still {current_status} "
+                        f"and is only {stale_hours:.1f} hours old"
+                    )
+                previous_task = {
+                    "task_id": state.get("task_id"),
+                    "goal": state.get("goal"),
+                    "status": "blocked",
+                    "blocked_reason": f"stale task superseded after {stale_hours:.1f} hours",
+                }
+                state = fresh_state(TASK, TASK_ID)
+                state["recovered_from_stale_task"] = previous_task
+                state["history"].append({"event": "stale_task_superseded", "task_id": previous_task["task_id"], "ts": now()})
+                save_state(state)
             else:
                 state = fresh_state(TASK, TASK_ID)
                 save_state(state)
