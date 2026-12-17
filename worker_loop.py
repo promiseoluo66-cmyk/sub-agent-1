@@ -336,19 +336,56 @@ def builder(state, step):
     return path, usage
 
 def enforce_target_files(allowed):
-    p = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True)
-    for line in p.stdout.splitlines():
+    # Ask Git for individual untracked files; the default status mode can collapse
+    # an entire new directory into one "?? directory/" entry.
+    def normalize(path):
+        normalized = PurePosixPath(path.replace("\\\\", "/")).as_posix()
+        if normalized in ("", ".") or normalized == ".." or normalized.startswith("../"):
+            raise ValueError(f"invalid repository path from Git status: {path!r}")
+        return normalized
+
+    allowed_paths = {normalize(path) for path in allowed}
+    protected_paths = {"state.json", "state.json.tmp", "repo_map.md", "done.md"}
+
+    status = subprocess.run(
+        ["git", "status", "--porcelain=v1", "--untracked-files=all"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    for line in status.stdout.splitlines():
         if len(line) < 4:
             continue
-        path = line[3:].strip()
+        status_code = line[:2]
+        path = line[3:]
+        # Renames are not valid Builder output; protect both sides by restoring
+        # the destination and the source where Git reports it.
+        paths = [path]
         if " -> " in path:
-            path = path.split(" -> ")[-1].strip()
-        if path in allowed or path in {"state.json", "repo_map.md", "done.md"}:
-            continue
-        subprocess.run(["git", "restore", "--staged", "--worktree", "--", path], check=False)
-        tracked = subprocess.run(["git", "ls-files", "--error-unmatch", path], capture_output=True)
-        if os.path.exists(path) and tracked.returncode != 0:
-            subprocess.run(["git", "clean", "-f", "--", path], check=False)
+            paths = [part.strip() for part in path.split(" -> ", 1)]
+        for reported_path in paths:
+            normalized = normalize(reported_path)
+            if normalized in allowed_paths or normalized in protected_paths:
+                continue
+
+            literal_pathspec = f":(literal){reported_path}"
+            tracked = subprocess.run(
+                ["git", "ls-files", "--error-unmatch", "--", literal_pathspec],
+                capture_output=True,
+                text=True,
+            )
+            if tracked.returncode == 0:
+                subprocess.run(
+                    ["git", "restore", "--source=HEAD", "--staged", "--worktree",
+                     "--", literal_pathspec],
+                    check=False,
+                )
+            elif status_code == "??":
+                subprocess.run(
+                    ["git", "clean", "-f", "--", literal_pathspec],
+                    check=False,
+                )
 
 def emit_report(state):
     set_output("action", "report")
