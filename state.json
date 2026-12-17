@@ -9,8 +9,8 @@
       "target_file": "engineering_milestone/expense_report.py",
       "verify": "python -m py_compile engineering_milestone/expense_report.py",
       "attempts": 3,
-      "done": false,
-      "last_error": "  File \"engineering_milestone/expense_report.py\", line 134\n    \"\"\"Return a human-readable report string.\"\"\"\"\n                                                ^\nSyntaxError: unterminated string literal (detected at line 134)\n"
+      "done": true,
+      "last_error": null
     },
     {
       "id": 2,
@@ -49,11 +49,17 @@
   "total_steps_executed": 3,
   "token_budget": 3000000,
   "started_at": "2026-12-17T20:16:57.175077Z",
-  "last_updated": "2026-12-17T20:18:31.506724Z",
+  "last_updated": "2026-12-17T20:18:48.504256Z",
   "blocked_reason": null,
-  "history": [],
+  "history": [
+    {
+      "step": 1,
+      "event": "done",
+      "ts": "2026-12-17T20:18:48.504242Z"
+    }
+  ],
   "token_usage": {
-    "input": 2035,
-    "output": 1783
+    "input": 4638,
+    "output": 3288
   }
 }
