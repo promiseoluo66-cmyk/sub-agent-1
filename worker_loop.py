@@ -24,9 +24,10 @@ If done.md has a done_commands block, map those checks into the final steps.
 Output ONLY JSON: {"steps":[{"id":1,"title":"...","target_file":"...","verify":"..."}]}
 Rules: 1-5 steps. Never more. Never one-line steps. No prose. JSON only."""
 
-BUILDER_SYSTEM = """You are the Builder. Produce the file for the current step.
+BUILDER_SYSTEM = """You are the Builder. Produce the complete file for the current step.
 Output ONLY JSON: {"path":"...","content":"...","done":true}
 `content` is the complete file contents. No markdown fences, no prose.
+If existing_target_content is provided, preserve its working functionality and extend or correct it for this step; do not discard earlier completed work.
 If `last_error` is present, fix that error. Do not restate the whole task.
 Only create/modify the current step's target file."""
 
@@ -66,7 +67,6 @@ def validate_plan(steps):
     if not isinstance(steps, list) or not 1 <= len(steps) <= 5:
         raise ValueError("Planner must return between 1 and 5 steps")
     seen_ids = set()
-    seen_paths = set()
     for index, step in enumerate(steps, start=1):
         if not isinstance(step, dict):
             raise ValueError(f"Planner step {index} must be an object")
@@ -75,9 +75,6 @@ def validate_plan(steps):
             raise ValueError(f"duplicate Planner step id: {step_id}")
         seen_ids.add(step_id)
         target = safe_target_path(step.get("target_file"))
-        if target in seen_paths:
-            raise ValueError(f"duplicate target_file in plan: {target}")
-        seen_paths.add(target)
         step["id"] = step.get("id", index)
         step["target_file"] = target
         if not isinstance(step.get("verify"), str) or not step["verify"].strip():
@@ -222,6 +219,11 @@ def build_builder_context(state, step):
         "created_files": [s.get("target_file") for s in state["steps"] if s["done"]],
         "step": step["title"],
         "target_file": step.get("target_file"),
+        "existing_target_content": (
+            Path(step["target_file"]).read_text(encoding="utf-8")
+            if Path(step["target_file"]).is_file()
+            else None
+        ),
         "verify": step.get("verify"),
         "last_error": step.get("last_error"),
     })
