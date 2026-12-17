@@ -116,7 +116,6 @@ def commit_checkpoint(extra_paths=None):
         ["git", "commit", "-m", f"checkpoint: {state_checkpoint_label()}"],
         check=True,
     )
-    subprocess.run(["git", "pull", "--rebase", "origin", branch], check=True, timeout=90)
     subprocess.run(["git", "push", "origin", branch], check=True, timeout=90)
 
 
