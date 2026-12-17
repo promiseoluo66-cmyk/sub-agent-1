@@ -2,9 +2,9 @@
 import os, json, subprocess, shutil, uuid, datetime, sys
 from openai import OpenAI
 
-LLM_API_KEY = os.environ["LLM_API_KEY"]
-LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1")
-LLM_MODEL = os.environ.get("LLM_MODEL", "deepseek-v4.1-flash")
+LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
+LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
+LLM_MODEL = os.environ.get("LLM_MODEL", "deepseek-v4.1-flash").strip()
 GH_PAT = os.environ["GH_PAT"]
 OWNER = os.environ["REPO_OWNER"]
 REPO_NAME = os.environ["GITHUB_REPOSITORY"].split("/")[-1]
