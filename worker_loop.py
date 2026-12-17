@@ -231,11 +231,11 @@ def build_builder_context(state, step):
 def safe_response_excerpt(value, limit=1000):
     text = str(value or "")
     text = re.sub(
-        r"(?i)(api[_-]?key|authorization|bearer|access[_-]?token)(\\s*[:=]\\s*)[^\\s,;]+",
-        r"\\1\\2[REDACTED]",
+        r"(?i)(api[_-]?key|authorization|bearer|access[_-]?token)(\s*[:=]\s*)[^\s,;]+",
+        r"\1\2[REDACTED]",
         text,
     )
-    text = "".join(ch if ch.isprintable() or ch in "\\n\\t" else " " for ch in text)
+    text = "".join(ch if ch.isprintable() or ch in "\n\t" else " " for ch in text)
     return text[:limit]
 
 
