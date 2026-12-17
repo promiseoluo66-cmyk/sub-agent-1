@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import os, json, subprocess, shutil, uuid, datetime, sys, re, time
 from pathlib import Path, PurePosixPath
-from openai import OpenAI, APIStatusError, APIConnectionError, APITimeoutError
+from openai import OpenAI, APIStatusError
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
