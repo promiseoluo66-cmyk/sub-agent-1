@@ -101,13 +101,42 @@ def load_state():
             return json.load(f)
     return None
 
-def save_state(state):
+def commit_checkpoint(extra_paths=None):
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    branch = os.environ.get("GITHUB_REF_NAME", "main")
+    paths = [STATE_PATH] + list(extra_paths or [])
+    subprocess.run(["git", "add", "--", *paths], check=True)
+    staged = subprocess.run(["git", "diff", "--cached", "--quiet"])
+    if staged.returncode == 0:
+        return
+    if staged.returncode != 1:
+        raise RuntimeError("unable to inspect staged checkpoint changes")
+    subprocess.run(
+        ["git", "commit", "-m", f"checkpoint: {state_checkpoint_label()}"],
+        check=True,
+    )
+    subprocess.run(["git", "pull", "--rebase", "origin", branch], check=True, timeout=90)
+    subprocess.run(["git", "push", "origin", branch], check=True, timeout=90)
+
+
+def state_checkpoint_label():
+    try:
+        with open(STATE_PATH, encoding="utf-8") as f:
+            snapshot = json.load(f)
+        return f"{snapshot.get('task_id', 'unknown')} {snapshot.get('status', 'unknown')}"
+    except Exception:
+        return now()
+
+
+def save_state(state, include_paths=None):
     state["last_updated"] = now()
     state["history"] = state.get("history", [])[-30:]
     tmp = STATE_PATH + ".tmp"
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2)
     os.replace(tmp, STATE_PATH)
+    commit_checkpoint(include_paths)
 
 def fresh_state(task, task_id):
     return {
@@ -368,7 +397,7 @@ def main():
                     step["done"] = True
                     step["last_error"] = None
                     state["history"].append({"step": step["id"], "event": "done", "ts": now()})
-                    save_state(state)
+                    save_state(state, include_paths=[path])
                     break
                 step["last_error"] = out[-1500:]
             except Exception as e:
