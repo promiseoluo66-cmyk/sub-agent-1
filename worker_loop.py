@@ -78,6 +78,7 @@ def validate_plan(steps):
         if target in seen_paths:
             raise ValueError(f"duplicate target_file in plan: {target}")
         seen_paths.add(target)
+        step["id"] = step.get("id", index)
         step["target_file"] = target
         if not isinstance(step.get("verify"), str) or not step["verify"].strip():
             raise ValueError(f"step {step_id} must define a verification command")
@@ -229,13 +230,10 @@ def enforce_target_files(allowed):
             path = path.split(" -> ")[-1].strip()
         if path in allowed or path in {"state.json", "repo_map.md", "done.md"}:
             continue
-        subprocess.run(["git", "checkout", "--", path], check=False)
+        subprocess.run(["git", "restore", "--staged", "--worktree", "--", path], check=False)
         tracked = subprocess.run(["git", "ls-files", "--error-unmatch", path], capture_output=True)
         if os.path.exists(path) and tracked.returncode != 0:
-            try:
-                os.remove(path)
-            except OSError:
-                pass
+            subprocess.run(["git", "clean", "-f", "--", path], check=False)
 
 def emit_report(state):
     set_output("action", "report")
@@ -317,11 +315,13 @@ def main():
         if (datetime.datetime.now(datetime.timezone.utc) - started).total_seconds() / 3600 > max_hours:
             state["status"] = "blocked"
             state["blocked_reason"] = "max_total_hours exceeded"
+            save_state(state)
             break
         used = state["token_usage"]["input"] + state["token_usage"]["output"]
         if used >= state.get("token_budget", 3000000):
             state["status"] = "blocked"
             state["blocked_reason"] = "token_budget exceeded"
+            save_state(state)
             break
 
         while step["attempts"] < state.get("max_step_retries", 3):
@@ -359,6 +359,7 @@ def main():
         else:
             state["status"] = "blocked"
             state["blocked_reason"] = f"step {step['id']} failed: {step.get('last_error','')[:200]}"
+            save_state(state)
             break
         if state["status"] == "blocked":
             break
