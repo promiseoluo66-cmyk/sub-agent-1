@@ -8,7 +8,7 @@
       "title": "Create expense_report.py CLI with CSV validation, totals, and error handling",
       "target_file": "engineering_milestone/expense_report.py",
       "verify": "python -m py_compile engineering_milestone/expense_report.py",
-      "attempts": 1,
+      "attempts": 2,
       "done": false,
       "last_error": "Expecting value: line 1 column 1 (char 0)"
     },
@@ -46,10 +46,10 @@
   "max_total_hours": 12,
   "max_steps_per_run": 40,
   "max_total_steps": 120,
-  "total_steps_executed": 1,
+  "total_steps_executed": 2,
   "token_budget": 3000000,
   "started_at": "2026-12-17T20:16:57.175077Z",
-  "last_updated": "2026-12-17T20:18:10.223547Z",
+  "last_updated": "2026-12-17T20:18:11.799219Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
