@@ -1,7 +1,7 @@
 {
   "task_id": "6e740a89-e197-45c1-a9b2-0e527c61442e",
   "goal": "Build a complete Python expense-report CLI inside a new isolated directory named \"engineering_milestone/\".  STRICT RULES:  - Create exactly these four files:   1. engineering_milestone/expense_report.py   2. engineering_milestone/test_expense_report.py   3. engineering_milestone/sample_expenses.csv   4. engineering_milestone/README.md - Use exactly four Planner steps, one file per step. - Each step must have the exact corresponding target_file and a working verification command. - Do not modify existing swarm files or anything outside engineering_milestone/. - Preserve existing functionality when updating a file. - Never claim completion unless all verification commands pass.  1. expense_report.py  - Read a CSV file supplied as a command-line argument. - Require columns: date, category, description, amount. - Detect empty files, missing columns, malformed rows, invalid amounts, and negative amounts. - Calculate total expenses and totals grouped by category. - Print clear, readable results. - Exit nonzero with a useful error message for invalid input.  Verification: python -m py_compile engineering_milestone/expense_report.py  2. test_expense_report.py  - Use Python standard-library unittest. - Test valid input, empty files, missing columns, invalid amounts, negative amounts, category totals, and malformed rows. - Use temporary CSV files. - Run tests with:   python engineering_milestone/test_expense_report.py  3. sample_expenses.csv  - Include realistic, valid expense records with multiple categories. - Include all four required columns.  Verification: python engineering_milestone/expense_report.py engineering_milestone/sample_expenses.csv  4. README.md  - Explain requirements, setup, usage, CSV format, examples, and how to run tests.  Verification: test -s engineering_milestone/README.md  FINAL REQUIREMENTS:  - Complete all four steps. - Fix failures and rerun relevant verification commands. - Do not modify files outside the specified directory. - Report actual test results and CLI output. - Report completed only when all four steps pass verification.",
-  "status": "in_progress",
+  "status": "completed",
   "steps": [
     {
       "id": 1,
@@ -49,7 +49,7 @@
   "total_steps_executed": 6,
   "token_budget": 3000000,
   "started_at": "2026-12-17T20:16:57.175077Z",
-  "last_updated": "2026-12-17T20:19:34.281590Z",
+  "last_updated": "2026-12-17T20:19:35.779461Z",
   "blocked_reason": null,
   "history": [
     {
