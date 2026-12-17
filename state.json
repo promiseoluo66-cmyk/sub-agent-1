@@ -18,7 +18,7 @@
       "target_file": "engineering_milestone/test_expense_report.py",
       "verify": "python engineering_milestone/test_expense_report.py",
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null
     },
     {
@@ -49,17 +49,22 @@
   "total_steps_executed": 4,
   "token_budget": 3000000,
   "started_at": "2026-12-17T20:16:57.175077Z",
-  "last_updated": "2026-12-17T20:18:49.928891Z",
+  "last_updated": "2026-12-17T20:19:09.473651Z",
   "blocked_reason": null,
   "history": [
     {
       "step": 1,
       "event": "done",
       "ts": "2026-12-17T20:18:48.504242Z"
+    },
+    {
+      "step": 2,
+      "event": "done",
+      "ts": "2026-12-17T20:19:09.473636Z"
     }
   ],
   "token_usage": {
-    "input": 4638,
-    "output": 3288
+    "input": 5666,
+    "output": 4962
   }
 }
