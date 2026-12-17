@@ -1,8 +1,54 @@
 {
   "task_id": "8840c27a-03a9-4221-bb39-b48d634231bd",
   "goal": "Build a Python expense-report CLI inside an isolated \"engineering_milestone/\" directory.  Requirements:  1. Create \"expense_report.py\":        - Read expense records from a CSV file.    - Validate required columns: date, category, description, amount.    - Reject missing fields, malformed rows, and invalid or negative amounts.    - Calculate total expenses and totals grouped by category.    - Provide a command-line interface accepting a CSV file path.    - Display clear validation errors.  2. Create \"test_expense_report.py\":        - Test valid CSV input.    - Test empty files.    - Test missing columns.    - Test invalid amounts.    - Test negative amounts.    - Test category totals.    - Test malformed rows.  3. Create \"sample_expenses.csv\" with realistic sample records.  4. Create \"README.md\" with setup, usage, and examples.  5. Run all automated tests and fix failures.  6. Run the CLI against the sample CSV and verify its output.  7. Keep all changes inside \"engineering_milestone/\". Do not modify existing swarm files.  Acceptance criteria:  - All tests pass. - CLI output is correct. - Invalid inputs produce clear errors. - Every planned file is verified. - Commit state after every completed step. - Report final status to main-boss. - Respect max_total_steps, max_step_retries, token_budget, and max_total_hours.  Do not report completion unless all acceptance criteria pass.",
-  "status": "pending",
-  "steps": [],
+  "status": "in_progress",
+  "steps": [
+    {
+      "id": 1,
+      "title": "Create engineering_milestone/expense_report.py with CSV parsing, validation, totals, and CLI",
+      "target_file": "engineering_milestone/expense_report.py",
+      "verify": "python3 -c \"import ast; ast.parse(open('engineering_milestone/expense_report.py').read())\" && python3 engineering_milestone/expense_report.py --help",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 2,
+      "title": "Create engineering_milestone/sample_expenses.csv with realistic records",
+      "target_file": "engineering_milestone/sample_expenses.csv",
+      "verify": "python3 -c \"import csv; rows=list(csv.DictReader(open('engineering_milestone/sample_expenses.csv'))); assert len(rows)>=5; assert set(rows[0].keys())=={'date','category','description','amount'}; print(len(rows),'rows ok')\"",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 3,
+      "title": "Create engineering_milestone/test_expense_report.py covering valid, empty, missing columns, invalid/negative amounts, category totals, malformed rows",
+      "target_file": "engineering_milestone/test_expense_report.py",
+      "verify": "cd engineering_milestone && python3 -m pytest -q test_expense_report.py",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 4,
+      "title": "Create engineering_milestone/README.md with setup, usage, and examples",
+      "target_file": "engineering_milestone/README.md",
+      "verify": "test -s engineering_milestone/README.md && grep -qi 'usage' engineering_milestone/README.md && grep -qi 'pytest' engineering_milestone/README.md",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 5,
+      "title": "Run full test suite and CLI against sample CSV, verifying output and no TODO/FIXME",
+      "target_file": "engineering_milestone/expense_report.py",
+      "verify": "cd engineering_milestone && python3 -m pytest -q test_expense_report.py && python3 expense_report.py sample_expenses.csv && ! grep -rn 'TODO\\|FIXME' expense_report.py test_expense_report.py README.md",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    }
+  ],
   "max_step_retries": 3,
   "relay_count": 0,
   "max_relays": 20,
@@ -12,11 +58,11 @@
   "total_steps_executed": 0,
   "token_budget": 3000000,
   "started_at": "2026-12-17T15:33:31.760416Z",
-  "last_updated": "2026-12-17T15:33:31.760439Z",
+  "last_updated": "2026-12-17T15:33:38.121917Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
-    "input": 0,
-    "output": 0
+    "input": 884,
+    "output": 436
   }
 }
