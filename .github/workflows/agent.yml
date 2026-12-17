@@ -9,6 +9,8 @@ concurrency:
 jobs:
   worker:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v5
@@ -32,6 +34,7 @@ jobs:
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           REPO_OWNER: ${{ github.repository_owner }}
           TASK: ${{ github.event.client_payload.task || '' }}
+          TASK_ID: ${{ github.event.client_payload.task_id || '' }}
           EVENT: ${{ github.event.action || 'manual' }}
         run: python worker_loop.py
       - name: Commit state (always)
@@ -50,7 +53,7 @@ jobs:
           token: ${{ secrets.GH_PAT }}
           repository: ${{ github.repository }}
           event-type: continue_loop
-          client-payload: '{"ref": "main"}'
+          client-payload: ${{ steps.worker.outputs.continue_payload }}
       - name: Report to boss
         if: steps.worker.outputs.action == 'report'
         uses: peter-evans/repository-dispatch@v3
