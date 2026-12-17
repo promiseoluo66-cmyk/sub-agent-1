@@ -25,6 +25,10 @@ jobs:
           pip install skeletree || true
           curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh || true
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Configure git identity
+        run: |
+          git config user.name "agent-bot"
+          git config user.email "agent-bot@users.noreply.github.com"
       - name: Run worker
         id: worker
         env:
