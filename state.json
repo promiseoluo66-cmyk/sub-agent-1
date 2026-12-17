@@ -35,7 +35,7 @@
       "title": "Create README.md documenting requirements, setup, usage, CSV format, examples, and test instructions",
       "target_file": "engineering_milestone/README.md",
       "verify": "test -s engineering_milestone/README.md",
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": null
     }
@@ -46,10 +46,10 @@
   "max_total_hours": 12,
   "max_steps_per_run": 40,
   "max_total_steps": 120,
-  "total_steps_executed": 5,
+  "total_steps_executed": 6,
   "token_budget": 3000000,
   "started_at": "2026-12-17T20:16:57.175077Z",
-  "last_updated": "2026-12-17T20:19:19.557696Z",
+  "last_updated": "2026-12-17T20:19:21.132646Z",
   "blocked_reason": null,
   "history": [
     {
