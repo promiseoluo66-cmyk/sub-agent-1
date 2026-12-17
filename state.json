@@ -1,6 +1,6 @@
 {
-  "task_id": "none",
-  "goal": "",
+  "task_id": "70175425-ea11-43d1-84f6-8043368a5c60",
+  "goal": "Create hello.txt with exactly one line: hello swarm",
   "status": "pending",
   "steps": [],
   "max_step_retries": 3,
@@ -10,9 +10,12 @@
   "max_steps_per_run": 40,
   "max_total_steps": 120,
   "token_budget": 3000000,
-  "started_at": "2026-01-01T00:00:00Z",
-  "last_updated": "2026-01-01T00:00:00Z",
+  "started_at": "2026-12-17T14:50:01.426029Z",
+  "last_updated": "2026-12-17T14:50:01.426040Z",
   "blocked_reason": null,
   "history": [],
-  "token_usage": {"input": 0, "output": 0}
+  "token_usage": {
+    "input": 0,
+    "output": 0
+  }
 }
