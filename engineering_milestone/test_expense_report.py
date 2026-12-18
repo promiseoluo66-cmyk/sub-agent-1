@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for engineering_milestone/expense_report.py.
-
-Run with:
-    python engineering_milestone/test_expense_report.py
-"""
-
+"""Unit and CLI tests for expense_report.py."""
 import os
 import subprocess
 import sys
@@ -16,12 +11,7 @@ SCRIPT = os.path.join(HERE, "expense_report.py")
 
 
 def run_cli(csv_path):
-    """Run the expense report CLI against a CSV path and capture output."""
-    return subprocess.run(
-        [sys.executable, SCRIPT, csv_path],
-        capture_output=True,
-        text=True,
-    )
+    return subprocess.run([sys.executable, SCRIPT, csv_path], capture_output=True, text=True)
 
 
 class ExpenseReportTestCase(unittest.TestCase):
@@ -29,24 +19,13 @@ class ExpenseReportTestCase(unittest.TestCase):
         self._tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmpdir.cleanup)
 
-    def write_csv(self, content, name="expenses.csv"):
-        path = os.path.join(self._tmpdir.name, name)
+    def write_csv(self, content):
+        path = os.path.join(self._tmpdir.name, "expenses.csv")
         with open(path, "w", encoding="utf-8", newline="") as handle:
             handle.write(content)
         return path
 
-    # --- valid input -----------------------------------------------------
-    def test_valid_input_succeeds(self):
-        path = self.write_csv(
-            "date,category,description,amount\n"
-            "2024-01-05,Travel,Train ticket,42.50\n"
-            "2024-01-06,Meals,Team lunch,18.75\n"
-        )
-        result = run_cli(path)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("61.25", result.stdout)
-
-    def test_category_totals(self):
+    def test_exact_grand_and_category_totals(self):
         path = self.write_csv(
             "date,category,description,amount\n"
             "2024-02-01,Travel,Flight,300.00\n"
@@ -56,102 +35,111 @@ class ExpenseReportTestCase(unittest.TestCase):
         )
         result = run_cli(path)
         self.assertEqual(result.returncode, 0, result.stderr)
-        out = result.stdout
-        # Grand total: 300 + 25.50 + 40 + 9.50 = 375.00
-        self.assertIn("375.00", out)
-        # Category totals
-        self.assertIn("Travel", out)
-        self.assertIn("325.50", out)
-        self.assertIn("Meals", out)
-        self.assertIn("40.00", out)
-        self.assertIn("Office", out)
-        self.assertIn("9.50", out)
+        self.assertEqual(result.stdout, (
+            "Expense Report\n" + "=" * 40 + "\nTransactions: 4\n\n"
+            "Totals by category:\n"
+            "  Travel                     325.50\n"
+            "  Meals                       40.00\n"
+            "  Office                       9.50\n"
+            + "-" * 40 + "\n  TOTAL                      375.00\n"
+        ))
 
-    # --- empty file ------------------------------------------------------
-    def test_empty_file_fails(self):
-        path = self.write_csv("")
-        result = run_cli(path)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(result.stderr.strip(), "expected an error message")
+    def test_zero_amount_is_allowed(self):
+        result = run_cli(self.write_csv(
+            "date,category,description,amount\n2024-01-01,Misc,No charge,0\n"
+        ))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.rstrip().endswith("  TOTAL                        0.00"), result.stdout)
 
-    def test_header_only_file_fails(self):
-        path = self.write_csv("date,category,description,amount\n")
-        result = run_cli(path)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(result.stderr.strip(), "expected an error message")
+    def test_extra_columns_are_allowed(self):
+        result = run_cli(self.write_csv(
+            "date,category,description,amount,reference\n2024-01-01,Travel,Taxi,10.00,ABC-1\n"
+        ))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.rstrip().endswith("  TOTAL                       10.00"), result.stdout)
 
-    # --- missing columns -------------------------------------------------
-    def test_missing_columns_fails(self):
-        path = self.write_csv(
-            "date,category,amount\n"
-            "2024-01-05,Travel,42.50\n"
-        )
-        result = run_cli(path)
-        self.assertNotEqual(result.returncode, 0)
+    def test_multiline_csv_field_is_supported(self):
+        result = run_cli(self.write_csv(
+            'date,category,description,amount\n2024-01-01,Misc,"first line\nsecond line",2.00\n'
+        ))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.rstrip().endswith("  TOTAL                        2.00"), result.stdout)
+
+    def test_empty_and_header_only_files_fail(self):
+        for content, expected in (("", "empty"), ("date,category,description,amount\n", "no expense rows")):
+            with self.subTest(content=content):
+                result = run_cli(self.write_csv(content))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(expected, result.stderr.lower())
+
+    def test_missing_required_header_fails(self):
+        result = run_cli(self.write_csv("date,category,amount\n2024-01-05,Travel,42.50\n"))
+        self.assertEqual(result.returncode, 1)
         self.assertIn("description", result.stderr.lower())
 
-    def test_missing_required_column_entirely(self):
-        path = self.write_csv(
-            "date,description,amount\n"
-            "2024-01-05,Train ticket,42.50\n"
-        )
-        result = run_cli(path)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("category", result.stderr.lower())
+    def test_duplicate_required_header_fails(self):
+        result = run_cli(self.write_csv(
+            "date,category,description,amount,amount\n2024-01-01,Travel,Train,10.00,11.00\n"
+        ))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("duplicate required column", result.stderr.lower())
 
-    # --- invalid amounts -------------------------------------------------
+    def test_invalid_dates_fail(self):
+        for invalid in ("2024-02-30", "01/31/2024", "2024-1-01", ""):
+            with self.subTest(invalid=invalid):
+                result = run_cli(self.write_csv(
+                    f"date,category,description,amount\n{invalid},Travel,Train,10.00\n"
+                ))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("date", result.stderr.lower())
+
     def test_invalid_amount_fails(self):
-        path = self.write_csv(
-            "date,category,description,amount\n"
-            "2024-01-05,Travel,Train ticket,not-a-number\n"
-        )
-        result = run_cli(path)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(result.stderr.strip(), "expected an error message")
+        result = run_cli(self.write_csv(
+            "date,category,description,amount\n2024-01-05,Travel,Train,not-a-number\n"
+        ))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("invalid amount", result.stderr.lower())
 
-    def test_empty_amount_fails(self):
-        path = self.write_csv(
-            "date,category,description,amount\n"
-            "2024-01-05,Travel,Train ticket,\n"
-        )
-        result = run_cli(path)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(result.stderr.strip(), "expected an error message")
+    def test_non_finite_amounts_fail(self):
+        for value in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(value=value):
+                result = run_cli(self.write_csv(
+                    f"date,category,description,amount\n2024-01-05,Travel,Train,{value}\n"
+                ))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("invalid amount", result.stderr.lower())
 
-    # --- negative amounts ------------------------------------------------
     def test_negative_amount_fails(self):
-        path = self.write_csv(
-            "date,category,description,amount\n"
-            "2024-01-05,Travel,Train ticket,-10.00\n"
-        )
-        result = run_cli(path)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(result.stderr.strip(), "expected an error message")
+        result = run_cli(self.write_csv(
+            "date,category,description,amount\n2024-01-05,Travel,Train,-10.00\n"
+        ))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("negative amount", result.stderr.lower())
 
-    # --- malformed rows --------------------------------------------------
-    def test_malformed_row_too_few_fields_fails(self):
-        path = self.write_csv(
-            "date,category,description,amount\n"
-            "2024-01-05,Travel\n"
-        )
-        result = run_cli(path)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(result.stderr.strip(), "expected an error message")
+    def test_malformed_rows_fail(self):
+        for row in ("2024-01-05,Travel", "2024-01-05,Travel,Train,10.00,extra"):
+            with self.subTest(row=row):
+                result = run_cli(self.write_csv("date,category,description,amount\n" + row + "\n"))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("malformed row", result.stderr.lower())
 
-    def test_malformed_row_too_many_fields_fails(self):
-        path = self.write_csv(
-            "date,category,description,amount\n"
-            "2024-01-05,Travel,Train ticket,42.50,extra\n"
-        )
-        result = run_cli(path)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(result.stderr.strip(), "expected an error message")
+    def test_blank_category_and_description_fail(self):
+        for row in ("2024-01-05,,Train,10.00", "2024-01-05,Travel,,10.00"):
+            with self.subTest(row=row):
+                result = run_cli(self.write_csv("date,category,description,amount\n" + row + "\n"))
+                self.assertEqual(result.returncode, 1)
+                self.assertTrue(result.stderr.strip())
 
     def test_missing_file_fails(self):
-        missing = os.path.join(self._tmpdir.name, "does_not_exist.csv")
+        missing = os.path.join(self._tmpdir.name, "missing.csv")
         result = run_cli(missing)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertTrue(result.stderr.strip(), "expected an error message")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("file not found", result.stderr.lower())
+
+    def test_wrong_argument_count_returns_usage(self):
+        result = subprocess.run([sys.executable, SCRIPT], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Usage:", result.stderr)
 
 
 if __name__ == "__main__":
