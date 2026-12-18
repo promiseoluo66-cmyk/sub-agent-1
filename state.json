@@ -10,7 +10,7 @@
       "verify": "python -m py_compile engineering_milestone/tool_probe.py",
       "attempts": 2,
       "done": false,
-      "last_error": "Expecting value: line 1 column 1 (char 0)"
+      "last_error": "Extra data: line 1 column 5236 (char 5235)"
     },
     {
       "id": 2,
@@ -40,7 +40,7 @@
   "total_steps_executed": 2,
   "token_budget": 3000000,
   "started_at": "2026-12-18T20:23:57.914551Z",
-  "last_updated": "2026-12-18T20:24:49.022677Z",
+  "last_updated": "2026-12-18T20:25:02.979093Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
