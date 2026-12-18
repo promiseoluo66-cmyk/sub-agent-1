@@ -21,8 +21,10 @@ PLANNER_SYSTEM = """You are the Planner. Emit 1-5 steps. Each step must produce 
 Each step must have a shell `verify` command that exits 0 on success.
 Use the repo map to understand existing symbols; do not re-plan work already done.
 If done.md has a done_commands block, map those checks into the final steps.
-Output ONLY JSON: {"steps":[{"id":1,"title":"...","target_file":"...","verify":"..."}]}
-Rules: 1-5 steps. Never more. Never one-line steps. No prose. JSON only."""
+Output exactly ONE compact JSON object and nothing else:
+{"steps":[{"id":1,"title":"...","target_file":"...","verify":"..."}]}
+Rules: 1-5 steps. Never more. Never one-line steps. Do not repeat the object.
+No markdown fences, explanations, commentary, or trailing content."""
 
 BUILDER_SYSTEM = """You are the Builder. Produce the complete file for the current step.
 Output ONLY JSON: {"path":"...","content":"...","done":true}
@@ -162,20 +164,50 @@ def add_usage(state, usage):
     state["token_usage"]["input"] += usage.prompt_tokens or 0
     state["token_usage"]["output"] += usage.completion_tokens or 0
 
-def extract_json(text):
+def extract_json(text, max_chars=50000):
+    """Extract the first complete JSON object without swallowing trailing output.
+
+    Providers occasionally append a second object or explanatory text. Decode one
+    balanced object deterministically, then let the caller validate its schema.
+    """
+    if not isinstance(text, str):
+        raise TypeError("model response must be text")
+    if len(text) > max_chars:
+        raise ValueError(
+            f"model JSON response exceeded {max_chars} characters "
+            f"(received {len(text)})"
+        )
+
     t = text.strip()
     if t.startswith("```"):
         lines = t.splitlines()
-        if lines and lines[0].startswith("```"):
+        if lines and lines[0].lstrip().startswith("```"):
             lines = lines[1:]
-        if lines and lines[-1].strip() == "```":
-            lines = lines[:-1]
         t = "\n".join(lines).strip()
-    s = t.find("{")
-    e = t.rfind("}")
-    if s != -1 and e != -1 and e > s:
-        t = t[s:e+1]
-    return t
+        if t.endswith("```"):
+            t = t[:-3].rstrip()
+
+    start = t.find("{")
+    if start < 0:
+        raise ValueError("model response did not contain a JSON object")
+
+    try:
+        value, end = json.JSONDecoder().raw_decode(t, start)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"model response contains an incomplete or invalid JSON object: {exc}"
+        ) from exc
+
+    if not isinstance(value, dict):
+        raise ValueError("model response JSON root must be an object")
+
+    trailing = t[end:].strip()
+    if trailing:
+        print(
+            f"[json] ignored {len(trailing)} trailing characters after first "
+            "complete JSON object"
+        )
+    return json.dumps(value, ensure_ascii=False)
 
 def call_llm(system, user, max_tokens):
     r = client.chat.completions.create(
