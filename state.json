@@ -19,7 +19,7 @@
       "target_file": "engineering_milestone/tool_verification.md",
       "verify": "python engineering_milestone/tool_probe.py; rc=$?; test -f engineering_milestone/tool_verification.md && ! grep -nE 'TODO|FIXME' engineering_milestone/tool_verification.md && grep -qE 'PASS|FAIL' engineering_milestone/tool_verification.md && exit $rc",
       "details": "Execute python engineering_milestone/tool_probe.py and capture its real output. Write tool_verification.md documenting: executable paths found via shutil.which, each command executed with its exit code and relevant output, any errors, and the final PASS/FAIL status. Only record commands that were actually executed; do not claim success for unexecuted commands. Include the py_compile and tool_probe.py run results.",
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": null
     }
@@ -30,10 +30,10 @@
   "max_total_hours": 12,
   "max_steps_per_run": 40,
   "max_total_steps": 120,
-  "total_steps_executed": 2,
+  "total_steps_executed": 3,
   "token_budget": 3000000,
   "started_at": "2026-12-18T23:21:13.888389Z",
-  "last_updated": "2026-12-18T23:22:42.371028Z",
+  "last_updated": "2026-12-18T23:22:43.392745Z",
   "blocked_reason": null,
   "history": [
     {
