@@ -9,7 +9,7 @@
       "target_file": "engineering_milestone/tool_probe.py",
       "verify": "python -m py_compile engineering_milestone/tool_probe.py && test -f engineering_milestone/tool_probe.py && ! grep -nE 'TODO|FIXME' engineering_milestone/tool_probe.py",
       "details": "Write a standalone Python script that: uses shutil.which to locate rtk and skeletree and records their executable paths; runs supported version/help commands (e.g. rtk --version, rtk --help, skeletree --version, skeletree --help) capturing exit codes and output; tests rtk with a harmless Git command (e.g. rtk git status or rtk --help fallback) in a temp git repo; runs skeletree to generate a temporary repository map into a temp directory; confirms the generated map file exists and is non-empty; prints clear PASS/FAIL lines per check; exits non-zero if either required tool fails. No TODO/FIXME markers.",
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": null
     },
@@ -30,10 +30,10 @@
   "max_total_hours": 12,
   "max_steps_per_run": 40,
   "max_total_steps": 120,
-  "total_steps_executed": 0,
+  "total_steps_executed": 1,
   "token_budget": 3000000,
   "started_at": "2026-12-18T23:21:13.888389Z",
-  "last_updated": "2026-12-18T23:21:22.211070Z",
+  "last_updated": "2026-12-18T23:21:23.182896Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
