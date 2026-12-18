@@ -9,7 +9,7 @@ from collections import OrderedDict
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 REQUIRED_COLUMNS = ["date", "category", "description", "amount"]
 
@@ -132,7 +132,7 @@ def format_report(report: ExpenseReport) -> str:
     return "\n".join(lines)
 
 
-def main(argv: List[str] | None = None) -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1:
         print("Usage: python expense_report.py <expenses.csv>", file=sys.stderr)
