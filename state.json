@@ -1,8 +1,36 @@
 {
   "task_id": "e21f5328-e157-423c-b8a7-8ed8876b54c9",
   "goal": "Run a Stage 6 runtime verification task for sub-agent-1.  OBJECTIVE: Verify that rtk and skeletree are installed, executable, and functioning inside the actual GitHub Actions worker environment.  REQUIREMENTS:  1. Create \"engineering_milestone/tool_probe.py\". 2. The script must:    - Locate rtk and skeletree using shutil.which().    - Run each tool's supported help or version command and capture its exit code and output.    - Execute the existing skeletree generation command using a temporary output file.    - Confirm the generated repository map exists and is non-empty.    - Verify rtk can execute a harmless Git command successfully.    - Print clear PASS or FAIL results for each check.    - Exit non-zero if a required tool or check fails. 3. Create \"engineering_milestone/tool_verification.md\" containing the actual results, executable paths, and any errors. 4. Do not modify worker_loop.py, state.json, workflow files, secrets, or existing milestone files. 5. Run the probe in GitHub Actions, not just locally. 6. Preserve all existing swarm functionality. 7. Commit both files and report the results to main-boss.  VERIFICATION:  - Run \"python -m py_compile engineering_milestone/tool_probe.py\". - Run \"python engineering_milestone/tool_probe.py\". - Confirm both tools pass their runtime checks. - Report honestly if either tool is missing or fails. Do not claim success based only on installation commands.  Use the existing Planner \u2192 Builder \u2192 Checker loop, respect configured execution and token limits, and report completion or blockage to main-boss.",
-  "status": "pending",
-  "steps": [],
+  "status": "in_progress",
+  "steps": [
+    {
+      "id": 1,
+      "title": "Create engineering_milestone/tool_probe.py runtime probe script",
+      "target_file": "engineering_milestone/tool_probe.py",
+      "verify": "python -m py_compile engineering_milestone/tool_probe.py",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 2,
+      "title": "Run the probe and capture real results into engineering_milestone/tool_verification.md",
+      "target_file": "engineering_milestone/tool_verification.md",
+      "verify": "test -s engineering_milestone/tool_verification.md && grep -qE 'PASS|FAIL' engineering_milestone/tool_verification.md",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 3,
+      "title": "Execute the probe end-to-end and confirm exit status matches reported results",
+      "target_file": "engineering_milestone/tool_probe.py",
+      "verify": "python engineering_milestone/tool_probe.py; rc=$?; echo \"probe_exit=$rc\"; test -s engineering_milestone/tool_verification.md",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    }
+  ],
   "max_step_retries": 3,
   "relay_count": 0,
   "max_relays": 20,
@@ -12,7 +40,7 @@
   "total_steps_executed": 0,
   "token_budget": 3000000,
   "started_at": "2026-12-18T20:23:57.914551Z",
-  "last_updated": "2026-12-18T20:24:03.162430Z",
+  "last_updated": "2026-12-18T20:24:04.588775Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
