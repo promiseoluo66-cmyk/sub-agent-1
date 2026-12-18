@@ -12,11 +12,11 @@
   "total_steps_executed": 0,
   "token_budget": 3000000,
   "started_at": "2026-12-18T23:38:38.303299Z",
-  "last_updated": "2026-12-18T23:38:44.090751Z",
+  "last_updated": "2026-12-18T23:38:49.664887Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
-    "input": 1048,
-    "output": 464
+    "input": 2096,
+    "output": 833
   }
 }
