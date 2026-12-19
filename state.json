@@ -45,7 +45,7 @@
       "target_file": "phase1_acceptance/task_tracker.py",
       "verify": "python -m py_compile phase1_acceptance/task_tracker.py && python -m unittest discover -s phase1_acceptance -v && T=$(mktemp -d) && cp phase1_acceptance/sample_tasks.json $T/t.json && python phase1_acceptance/task_tracker.py --file $T/t.json list && python phase1_acceptance/task_tracker.py --file $T/t.json add 'Verify CLI' && python phase1_acceptance/task_tracker.py --file $T/t.json complete 1 && python -c \"import json,sys;d=json.load(open('$T/t.json'));assert len(d)>=2 and any(t.get('completed') for t in d)\" && echo '{bad json' > $T/bad.json && ! python phase1_acceptance/task_tracker.py --file $T/bad.json list && echo '[{\\\"id\\\":\\\"x\\\"}]' > $T/inv.json && ! python phase1_acceptance/task_tracker.py --file $T/inv.json list && rm -rf $T && true",
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null
     }
   ],
@@ -58,7 +58,7 @@
   "total_steps_executed": 7,
   "token_budget": 3000000,
   "started_at": "2026-12-19T14:44:45.203843Z",
-  "last_updated": "2026-12-19T14:47:42.890282Z",
+  "last_updated": "2026-12-19T14:47:44.840222Z",
   "blocked_reason": null,
   "history": [
     {
@@ -80,6 +80,11 @@
       "step": 4,
       "event": "done",
       "ts": "2026-12-19T14:47:11.094336Z"
+    },
+    {
+      "step": 5,
+      "event": "done",
+      "ts": "2026-12-19T14:47:44.840204Z"
     }
   ],
   "token_usage": {
