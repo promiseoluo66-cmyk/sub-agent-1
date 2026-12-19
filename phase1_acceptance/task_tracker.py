@@ -3,7 +3,7 @@
 
 Usage:
     python task_tracker.py --file tasks.json list
-    python task_tracker.py --file tasks.json add "Write docs"
+    python task_tracker.py --file tasks.json add 'Write docs'
     python task_tracker.py --file tasks.json complete 1
 
 Exit codes:
@@ -44,34 +44,36 @@ def _validate_task(task: Any, index: int) -> Dict[str, Any]:
     """Validate a single task record and return a normalized copy."""
     if not isinstance(task, dict):
         raise TaskFileError(
-            f"Task at index {index} must be an object, got {type(task).__name__}."
+            "Task at index %d must be an object, got %s."
+            % (index, type(task).__name__)
         )
 
     missing = [key for key in ("id", "title", "completed") if key not in task]
     if missing:
         raise TaskFileError(
-            f"Task at index {index} is missing required field(s): {', '.join(missing)}."
+            "Task at index %d is missing required field(s): %s."
+            % (index, ", ".join(missing))
         )
 
     task_id = task["id"]
     if isinstance(task_id, bool) or not isinstance(task_id, int) or task_id < 1:
         raise TaskFileError(
-            f"Task at index {index} has an invalid id: {task_id!r}. "
-            "Ids must be positive integers."
+            "Task at index %d has an invalid id: %r. "
+            "Ids must be positive integers." % (index, task_id)
         )
 
     title = task["title"]
     if not isinstance(title, str) or not title.strip():
         raise TaskFileError(
-            f"Task at index {index} has an invalid title: {title!r}. "
-            "Titles must be non-empty strings."
+            "Task at index %d has an invalid title: %r. "
+            "Titles must be non-empty strings." % (index, title)
         )
 
     completed = task["completed"]
     if not isinstance(completed, bool):
         raise TaskFileError(
-            f"Task at index {index} has an invalid completed flag: {completed!r}. "
-            "It must be true or false."
+            "Task at index %d has an invalid completed flag: %r. "
+            "It must be true or false." % (index, completed)
         )
 
     normalized: Dict[str, Any] = {
@@ -90,7 +92,7 @@ def _validate_tasks(data: Any) -> List[Dict[str, Any]]:
     if not isinstance(data, list):
         raise TaskFileError(
             "Task file must contain a JSON array of task objects, "
-            f"got {type(data).__name__}."
+            "got %s." % type(data).__name__
         )
 
     tasks = [_validate_task(task, index) for index, task in enumerate(data)]
@@ -100,7 +102,8 @@ def _validate_tasks(data: Any) -> List[Dict[str, Any]]:
         task_id = task["id"]
         if task_id in seen:
             raise TaskFileError(
-                f"Duplicate task id {task_id} found at indexes {seen[task_id]} and {index}."
+                "Duplicate task id %d found at indexes %d and %d."
+                % (task_id, seen[task_id], index)
             )
         seen[task_id] = index
     return tasks
@@ -119,18 +122,25 @@ def load_tasks(path: str = DEFAULT_TASKS_FILE) -> List[Dict[str, Any]]:
         with open(path, "r", encoding="utf-8") as handle:
             raw = handle.read()
     except OSError as exc:
-        raise TaskFileError(f"Could not read task file '{path}': {exc}") from exc
+        raise TaskFileError(
+            "Could not read task file '%s': %s" % (path, exc)
+        ) from exc
+    except UnicodeDecodeError as exc:
+        raise TaskFileError(
+            "Task file '%s' is not valid UTF-8 text: %s" % (path, exc)
+        ) from exc
 
     if not raw.strip():
         raise TaskFileError(
-            f"Task file '{path}' is empty. Expected a JSON array of tasks."
+            "Task file '%s' is empty. Expected a JSON array of tasks." % path
         )
 
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise TaskFileError(
-            f"Malformed JSON in '{path}' at line {exc.lineno}, column {exc.colno}: {exc.msg}"
+            "Malformed JSON in '%s' at line %d, column %d: %s"
+            % (path, exc.lineno, exc.colno, exc.msg)
         ) from exc
 
     return _validate_tasks(data)
@@ -156,7 +166,9 @@ def save_tasks(tasks: List[Dict[str, Any]], path: str = DEFAULT_TASKS_FILE) -> N
                 os.unlink(tmp_path)
             raise
     except OSError as exc:
-        raise TaskFileError(f"Could not write task file '{path}': {exc}") from exc
+        raise TaskFileError(
+            "Could not write task file '%s': %s" % (path, exc)
+        ) from exc
 
 
 def list_tasks(path: str = DEFAULT_TASKS_FILE) -> List[Dict[str, Any]]:
@@ -164,9 +176,7 @@ def list_tasks(path: str = DEFAULT_TASKS_FILE) -> List[Dict[str, Any]]:
     return load_tasks(path)
 
 
-def add_task(
-    title: str, path: str = DEFAULT_TASKS_FILE
-) -> Dict[str, Any]:
+def add_task(title: str, path: str = DEFAULT_TASKS_FILE) -> Dict[str, Any]:
     """Add a new task and return it. Existing tasks are preserved."""
     if not isinstance(title, str) or not title.strip():
         raise ValidationError("Task title must be a non-empty string.")
@@ -179,13 +189,11 @@ def add_task(
     return new_task
 
 
-def complete_task(
-    task_id: int, path: str = DEFAULT_TASKS_FILE
-) -> Dict[str, Any]:
+def complete_task(task_id: int, path: str = DEFAULT_TASKS_FILE) -> Dict[str, Any]:
     """Mark a task as completed and return it. Existing tasks are preserved."""
     if isinstance(task_id, bool) or not isinstance(task_id, int) or task_id < 1:
         raise ValidationError(
-            f"Invalid task id: {task_id!r}. Ids must be positive integers."
+            "Invalid task id: %r. Ids must be positive integers." % (task_id,)
         )
 
     tasks = load_tasks(path)
@@ -195,7 +203,7 @@ def complete_task(
             save_tasks(tasks, path)
             return task
 
-    raise TaskNotFoundError(f"Task with id {task_id} was not found.")
+    raise TaskNotFoundError("Task with id %d was not found." % task_id)
 
 
 def format_tasks(tasks: List[Dict[str, Any]]) -> str:
@@ -206,7 +214,7 @@ def format_tasks(tasks: List[Dict[str, Any]]) -> str:
     lines = []
     for task in tasks:
         status = "[x]" if task["completed"] else "[ ]"
-        lines.append(f"{task['id']:>3} {status} {task['title']}")
+        lines.append("%3d %s %s" % (task["id"], status, task["title"]))
     return "\n".join(lines)
 
 
@@ -218,7 +226,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--file",
         default=DEFAULT_TASKS_FILE,
-        help=f"Path to the task JSON file (default: {DEFAULT_TASKS_FILE}).",
+        help="Path to the task JSON file (default: %s)." % DEFAULT_TASKS_FILE,
     )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -245,14 +253,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(format_tasks(list_tasks(args.file)))
         elif args.command == "add":
             task = add_task(args.title, args.file)
-            print(f"Added task {task['id']}: {task['title']}")
+            print("Added task %d: %s" % (task["id"], task["title"]))
         elif args.command == "complete":
             task = complete_task(args.id, args.file)
-            print(f"Completed task {task['id']}: {task['title']}")
+            print("Completed task %d: %s" % (task["id"], task["title"]))
         else:
-            raise ValidationError(f"Unknown command: {args.command!r}")
+            raise ValidationError("Unknown command: %r" % (args.command,))
     except TaskTrackerError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print("Error: %s" % exc, file=sys.stderr)
         return 1
     return 0
 

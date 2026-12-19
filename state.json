@@ -9,8 +9,8 @@
       "target_file": "phase1_acceptance/task_tracker.py",
       "verify": "python -m py_compile phase1_acceptance/task_tracker.py && python phase1_acceptance/task_tracker.py --help >/dev/null",
       "attempts": 2,
-      "done": false,
-      "last_error": "Builder generated invalid Python for phase1_acceptance/task_tracker.py: unterminated string literal (detected at line 44) (line 44, column 70). Return the complete corrected file with this syntax error fixed."
+      "done": true,
+      "last_error": null
     },
     {
       "id": 2,
@@ -58,9 +58,15 @@
   "total_steps_executed": 2,
   "token_budget": 3000000,
   "started_at": "2026-12-19T14:44:45.203843Z",
-  "last_updated": "2026-12-19T14:45:47.228999Z",
+  "last_updated": "2026-12-19T14:45:48.662238Z",
   "blocked_reason": null,
-  "history": [],
+  "history": [
+    {
+      "step": 1,
+      "event": "done",
+      "ts": "2026-12-19T14:45:48.662219Z"
+    }
+  ],
   "token_usage": {
     "input": 8063,
     "output": 7306
