@@ -387,12 +387,12 @@ def planner(state, max_attempts=2):
 def builder(state, step):
     out, usage = call_llm(BUILDER_SYSTEM, build_builder_context(state, step), max_tokens=4096)
     data = json.loads(extract_json(out))
+    if not isinstance(data, dict):
+        raise ValueError("Builder response JSON root must be an object")
     expected = safe_target_path(step.get("target_file"))
     path = safe_target_path(data.get("path"))
     if path != expected:
         raise ValueError(f"Builder path mismatch: expected {expected!r}, received {path!r}")
-    if not isinstance(data, dict):
-        raise ValueError("Builder response JSON root must be an object")
     content = data.get("content")
     if not isinstance(content, str):
         raise ValueError("Builder content must be a string")
