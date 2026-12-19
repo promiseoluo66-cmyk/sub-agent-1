@@ -145,6 +145,12 @@ def save_state(state, include_paths=None):
     commit_checkpoint(include_paths)
 
 def fresh_state(task, task_id):
+    try:
+        max_steps_per_run = int(os.environ.get("MAX_STEPS_PER_RUN", "40"))
+    except ValueError as exc:
+        raise ValueError("MAX_STEPS_PER_RUN must be an integer") from exc
+    if not 1 <= max_steps_per_run <= 40:
+        raise ValueError("MAX_STEPS_PER_RUN must be between 1 and 40")
     return {
         "task_id": task_id,
         "goal": task,
@@ -154,7 +160,7 @@ def fresh_state(task, task_id):
         "relay_count": 0,
         "max_relays": 20,
         "max_total_hours": 12,
-        "max_steps_per_run": 40,
+        "max_steps_per_run": max_steps_per_run,
         "max_total_steps": 120,
         "total_steps_executed": 0,
         "token_budget": 3000000,
