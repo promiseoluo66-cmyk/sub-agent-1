@@ -35,8 +35,10 @@ No markdown fences, explanations, commentary, or trailing content."""
 BUILDER_SYSTEM = """You are the Builder. Produce the complete file for the current step.
 Output ONLY JSON: {"path":"...","content":"...","done":true}
 `content` is the complete file contents. No markdown fences, no prose.
+The content must be valid, executable source for the target file's language.
+For Python files, ensure all strings, quotes, brackets, indentation, and syntax are valid.
 If existing_target_content is provided, preserve its working functionality and extend or correct it for this step; do not discard earlier completed work.
-If `last_error` is present, fix that error. Do not restate the whole task.
+If last_error or validation_error is present, treat it as a required correction: identify the exact cause, fix it, and return the complete corrected file. Do not repeat the invalid content.
 Only create/modify the current step's target file."""
 
 def now():
@@ -148,7 +150,7 @@ def fresh_state(task, task_id):
         "goal": task,
         "status": "pending",
         "steps": [],
-        "max_step_retries": 3,
+        "max_step_retries": 2,
         "relay_count": 0,
         "max_relays": 20,
         "max_total_hours": 12,
@@ -264,6 +266,8 @@ def build_builder_context(state, step):
         ),
         "verify": step.get("verify"),
         "last_error": step.get("last_error"),
+        "validation_error": step.get("last_error"),
+        "builder_instruction": "Correct the exact previous error. Return the complete corrected target file; do not repeat invalid syntax.",
     })
 
 def safe_response_excerpt(value, limit=1000):
@@ -387,9 +391,23 @@ def builder(state, step):
     path = safe_target_path(data.get("path"))
     if path != expected:
         raise ValueError(f"Builder path mismatch: expected {expected!r}, received {path!r}")
+    if not isinstance(data, dict):
+        raise ValueError("Builder response JSON root must be an object")
     content = data.get("content")
     if not isinstance(content, str):
         raise ValueError("Builder content must be a string")
+    # Reject invalid Python before touching the deliverable on disk. This
+    # prevents a malformed model response from replacing a previously valid file.
+    if path.endswith(".py"):
+        try:
+            compile(content, path, "exec")
+        except SyntaxError as exc:
+            location = f"line {exc.lineno}, column {exc.offset}" if exc.lineno else "unknown location"
+            detail = exc.msg or "invalid Python syntax"
+            raise ValueError(
+                f"Builder generated invalid Python for {path}: {detail} ({location}). "
+                "Return the complete corrected file with this syntax error fixed."
+            ) from exc
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(content, encoding="utf-8")
