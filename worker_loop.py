@@ -546,7 +546,7 @@ def main():
 
     if not state["steps"]:
         try:
-            state["steps"] = planner(state, max_attempts=3)
+            state["steps"] = planner(state, max_attempts=2)
             state["status"] = "in_progress"
             state["blocked_reason"] = None
             save_state(state)
