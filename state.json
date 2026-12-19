@@ -26,7 +26,7 @@
       "title": "Create phase1_acceptance/sample_tasks.json with valid sample task records",
       "target_file": "phase1_acceptance/sample_tasks.json",
       "verify": "python -c \"import json;d=json.load(open('phase1_acceptance/sample_tasks.json'));assert isinstance(d,list) and d and all('id' in t and 'title' in t for t in d)\"",
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": null
     },
@@ -55,10 +55,10 @@
   "max_total_hours": 12,
   "max_steps_per_run": 40,
   "max_total_steps": 120,
-  "total_steps_executed": 4,
+  "total_steps_executed": 5,
   "token_budget": 3000000,
   "started_at": "2026-12-19T14:44:45.203843Z",
-  "last_updated": "2026-12-19T14:46:51.144577Z",
+  "last_updated": "2026-12-19T14:46:52.420515Z",
   "blocked_reason": null,
   "history": [
     {
