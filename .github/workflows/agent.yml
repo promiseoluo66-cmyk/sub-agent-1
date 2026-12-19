@@ -40,6 +40,7 @@ jobs:
           TASK: ${{ github.event.client_payload.task || '' }}
           TASK_ID: ${{ github.event.client_payload.task_id || '' }}
           EVENT: ${{ github.event.action || 'manual' }}
+          MAX_STEPS_PER_RUN: "2"
         run: python worker_loop.py
       - name: Commit state (always)
         if: always()
