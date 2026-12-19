@@ -27,7 +27,7 @@
       "target_file": "phase1_acceptance/sample_tasks.json",
       "verify": "python -c \"import json;d=json.load(open('phase1_acceptance/sample_tasks.json'));assert isinstance(d,list) and d and all('id' in t and 'title' in t for t in d)\"",
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null
     },
     {
@@ -58,7 +58,7 @@
   "total_steps_executed": 5,
   "token_budget": 3000000,
   "started_at": "2026-12-19T14:44:45.203843Z",
-  "last_updated": "2026-12-19T14:46:56.679336Z",
+  "last_updated": "2026-12-19T14:46:58.016665Z",
   "blocked_reason": null,
   "history": [
     {
@@ -70,6 +70,11 @@
       "step": 2,
       "event": "done",
       "ts": "2026-12-19T14:46:51.144557Z"
+    },
+    {
+      "step": 3,
+      "event": "done",
+      "ts": "2026-12-19T14:46:58.016645Z"
     }
   ],
   "token_usage": {
