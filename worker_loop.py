@@ -386,6 +386,17 @@ def planner(state, max_attempts=2):
 
 def builder(state, step):
     out, usage = call_llm(BUILDER_SYSTEM, build_builder_context(state, step), max_tokens=4096)
+    # Account for every paid Builder response before parsing or validating it.
+    # Validation can raise, so accounting after a successful return loses usage
+    # from malformed JSON, wrong paths, and invalid generated source.
+    add_usage(state, usage)
+    save_state(state)
+    used = state["token_usage"]["input"] + state["token_usage"]["output"]
+    if used > state.get("token_budget", 3000000):
+        state["status"] = "blocked"
+        state["blocked_reason"] = "token_budget exceeded after Builder call"
+        save_state(state)
+        raise RuntimeError(state["blocked_reason"])
     data = json.loads(extract_json(out))
     if not isinstance(data, dict):
         raise ValueError("Builder response JSON root must be an object")
@@ -411,7 +422,7 @@ def builder(state, step):
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(content, encoding="utf-8")
-    return path, usage
+    return path
 
 def enforce_target_files(allowed):
     # Ask Git for individual untracked files; the default status mode can collapse
@@ -596,13 +607,7 @@ def main():
             steps_this_run += 1
             save_state(state)
             try:
-                path, usage = builder(state, step)
-                add_usage(state, usage)
-                if state["token_usage"]["input"] + state["token_usage"]["output"] > state.get("token_budget", 3000000):
-                    state["status"] = "blocked"
-                    state["blocked_reason"] = "token_budget exceeded after Builder call"
-                    save_state(state)
-                    break
+                path = builder(state, step)
                 enforce_target_files({s["target_file"] for s in state["steps"]})
                 rc, out = run_cmd(step["verify"])
                 if rc == 0:
