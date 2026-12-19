@@ -10,7 +10,7 @@
       "verify": "python3 -c \"import ast,sys; src=open('multi_run_acceptance/task_store.py').read(); ast.parse(src); assert 'def add_task' in src and 'def list_tasks' in src and 'def complete_task' in src and 'def load_tasks' in src and 'def save_tasks' in src\"",
       "attempts": 1,
       "done": false,
-      "last_error": null
+      "last_error": "model response contains an incomplete or invalid JSON object: Unterminated string starting at: line 1 column 56 (char 55)"
     },
     {
       "id": 2,
@@ -58,7 +58,7 @@
   "total_steps_executed": 1,
   "token_budget": 3000000,
   "started_at": "2026-12-19T16:08:10.636077Z",
-  "last_updated": "2026-12-19T16:08:54.160284Z",
+  "last_updated": "2026-12-19T16:08:55.636596Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
