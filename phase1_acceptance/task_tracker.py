@@ -41,7 +41,7 @@ class TaskNotFoundError(TaskTrackerError):
 
 
 def _validate_task(task: Any, index: int) -> Dict[str, Any]:
-    """Validate a single task record and return a normalized copy.""""
+    """Validate a single task record and return a normalized copy."""
     if not isinstance(task, dict):
         raise TaskFileError(
             f"Task at index {index} must be an object, got {type(task).__name__}."
