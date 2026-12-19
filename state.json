@@ -18,8 +18,8 @@
       "target_file": "phase1_acceptance/test_task_tracker.py",
       "verify": "python -m unittest discover -s phase1_acceptance -v",
       "attempts": 2,
-      "done": false,
-      "last_error": "eted_is_rejected (test_task_tracker.TaskTrackerTests.test_non_boolean_completed_is_rejected) ... ok\ntest_non_integer_task_id_is_rejected (test_task_tracker.TaskTrackerTests.test_non_integer_task_id_is_rejected) ... ok\ntest_non_object_task_entry_is_rejected (test_task_tracker.TaskTrackerTests.test_non_object_task_entry_is_rejected) ... ok\ntest_sample_tasks_file_loads (test_task_tracker.TaskTrackerTests.test_sample_tasks_file_loads) ... ok\ntest_truncated_json_is_rejected (test_task_tracker.TaskTrackerTests.test_truncated_json_is_rejected) ... ok\ntest_unknown_task_does_not_modify_file (test_task_tracker.TaskTrackerTests.test_unknown_task_does_not_modify_file) ... ok\n\n======================================================================\nERROR: test_empty_title_cannot_be_added (test_task_tracker.TaskTrackerTests.test_empty_title_cannot_be_added)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/phase1_acceptance/test_task_tracker.py\", line 140, in test_empty_title_cannot_be_added\n    task_tracker.add_task(\"   \", self.path)\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/phase1_acceptance/task_tracker.py\", line 182, in add_task\n    raise ValidationError(\"Task title must be a non-empty string.\")\ntask_tracker.ValidationError: Task title must be a non-empty string.\n\n----------------------------------------------------------------------\nRan 26 tests in 0.222s\n\nFAILED (errors=1)\n"
+      "done": true,
+      "last_error": null
     },
     {
       "id": 3,
@@ -58,13 +58,18 @@
   "total_steps_executed": 4,
   "token_budget": 3000000,
   "started_at": "2026-12-19T14:44:45.203843Z",
-  "last_updated": "2026-12-19T14:46:49.554538Z",
+  "last_updated": "2026-12-19T14:46:51.144577Z",
   "blocked_reason": null,
   "history": [
     {
       "step": 1,
       "event": "done",
       "ts": "2026-12-19T14:45:48.662219Z"
+    },
+    {
+      "step": 2,
+      "event": "done",
+      "ts": "2026-12-19T14:46:51.144557Z"
     }
   ],
   "token_usage": {
