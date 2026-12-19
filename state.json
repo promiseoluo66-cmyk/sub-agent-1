@@ -36,7 +36,7 @@
       "target_file": "phase1_acceptance/README.md",
       "verify": "test -s phase1_acceptance/README.md && grep -qi 'task_tracker.py' phase1_acceptance/README.md",
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null
     },
     {
@@ -58,7 +58,7 @@
   "total_steps_executed": 6,
   "token_budget": 3000000,
   "started_at": "2026-12-19T14:44:45.203843Z",
-  "last_updated": "2026-12-19T14:47:09.501752Z",
+  "last_updated": "2026-12-19T14:47:11.094358Z",
   "blocked_reason": null,
   "history": [
     {
@@ -75,6 +75,11 @@
       "step": 3,
       "event": "done",
       "ts": "2026-12-19T14:46:58.016645Z"
+    },
+    {
+      "step": 4,
+      "event": "done",
+      "ts": "2026-12-19T14:47:11.094336Z"
     }
   ],
   "token_usage": {
