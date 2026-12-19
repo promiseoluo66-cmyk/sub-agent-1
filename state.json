@@ -1,8 +1,54 @@
 {
   "task_id": "e9678375-b8a1-4a02-a2ea-c9286c96b896",
   "goal": "STAGE 1 ACCEPTANCE \u2014 PROVE MULTI-RUN EXECUTION AND STATE RECOVERY.  Build a self-contained Python task-list CLI inside \"multi_run_acceptance/\". It must support adding tasks, listing tasks, completing tasks, JSON persistence, input validation, and useful error handling.  Create exactly five implementation steps, in logical dependency order, with one target file per step:  1. \"multi_run_acceptance/task_store.py\" \u2014 storage and validation. 2. \"multi_run_acceptance/cli.py\" \u2014 command-line interface. 3. \"multi_run_acceptance/test_task_store.py\" \u2014 storage unit tests. 4. \"multi_run_acceptance/test_cli.py\" \u2014 CLI tests. 5. \"multi_run_acceptance/README.md\" \u2014 setup and usage documentation.  Requirements:  - Do not modify files outside \"multi_run_acceptance/\", except the worker's required state and reporting files. - Each step must have a meaningful verification command. - Preserve completed steps across worker runs. Never repeat a completed step unnecessarily. - Commit checkpoints and state after each run. - Use the automatic continuation mechanism when the two-step-per-run limit is reached. - The final verification must compile the Python files and run the complete test suite. - Test add, list, complete, invalid input, malformed JSON, and persistence. - Do not report success unless all five steps are complete and verification passes. - Send the final report to Main-Boss with the completed step count, verification results, and commit SHA.",
-  "status": "pending",
-  "steps": [],
+  "status": "in_progress",
+  "steps": [
+    {
+      "id": 1,
+      "title": "Implement task storage and validation module",
+      "target_file": "multi_run_acceptance/task_store.py",
+      "verify": "python3 -c \"import ast,sys; src=open('multi_run_acceptance/task_store.py').read(); ast.parse(src); assert 'def add_task' in src and 'def list_tasks' in src and 'def complete_task' in src and 'def load_tasks' in src and 'def save_tasks' in src\"",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 2,
+      "title": "Implement command-line interface",
+      "target_file": "multi_run_acceptance/cli.py",
+      "verify": "python3 -c \"import ast; src=open('multi_run_acceptance/cli.py').read(); ast.parse(src); assert 'argparse' in src and 'add' in src and 'list' in src and 'complete' in src\"",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 3,
+      "title": "Add storage unit tests",
+      "target_file": "multi_run_acceptance/test_task_store.py",
+      "verify": "python3 -m unittest multi_run_acceptance.test_task_store -v",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 4,
+      "title": "Add CLI tests",
+      "target_file": "multi_run_acceptance/test_cli.py",
+      "verify": "python3 -m unittest multi_run_acceptance.test_cli -v",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 5,
+      "title": "Document setup and usage",
+      "target_file": "multi_run_acceptance/README.md",
+      "verify": "python3 -m compileall -q multi_run_acceptance && python3 -m unittest discover -s multi_run_acceptance -p 'test_*.py' -v && test -s multi_run_acceptance/README.md && ! grep -RInE 'TODO|FIXME' multi_run_acceptance",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    }
+  ],
   "max_step_retries": 2,
   "relay_count": 0,
   "max_relays": 20,
@@ -12,7 +58,7 @@
   "total_steps_executed": 0,
   "token_budget": 3000000,
   "started_at": "2026-12-19T16:08:10.636077Z",
-  "last_updated": "2026-12-19T16:08:15.785924Z",
+  "last_updated": "2026-12-19T16:08:17.162050Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
