@@ -17,13 +17,19 @@ STATE_PATH = "state.json"
 
 client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL)
 
-PLANNER_SYSTEM = """You are the Planner. Emit 1-5 steps. Each step must produce at least one complete verifiable file.
-Each step must have a shell `verify` command that exits 0 on success.
+PLANNER_SYSTEM = """You are the Planner for a repository worker. Return a plan of 1-5 implementation steps.
+Every step must create or update one ordinary deliverable file and include a shell verify command that exits 0 only when that file is correct.
+CRITICAL FILE SAFETY RULES:
+- NEVER set target_file to state.json, state.json.tmp, repo_map.md, done.md, or anything inside .git/.
+- NEVER create a step to update state, commit, push, report, dispatch, or modify workflow/secrets/swarm infrastructure. The runtime handles those operations.
+- Do not target worker_loop.py, boss scripts, config.json, or any .github/ path unless the user task explicitly requires that exact file.
+- target_file must be a relative repository path for a deliverable explicitly required by the task.
+- One target_file per step. Reusing the same deliverable file in multiple steps is allowed.
 Use the repo map to understand existing symbols; do not re-plan work already done.
-If done.md has a done_commands block, map those checks into the final steps.
+If done.md has a done_commands block, incorporate those checks into the final step verify command where practical; do not create a file for the checks themselves.
 Output exactly ONE compact JSON object and nothing else:
-{"steps":[{"id":1,"title":"...","target_file":"...","verify":"..."}]}
-Rules: 1-5 steps. Never more. Never one-line steps. Do not repeat the object.
+{"steps":[{"id":1,"title":"...","target_file":"relative/path.ext","verify":"..."}]}
+Rules: 1-5 steps; every step must have title, target_file, and verify. Never include reserved/system files. Do not repeat the object.
 No markdown fences, explanations, commentary, or trailing content."""
 
 BUILDER_SYSTEM = """You are the Builder. Produce the complete file for the current step.
@@ -271,8 +277,20 @@ def safe_response_excerpt(value, limit=1000):
     return text[:limit]
 
 
-def planner(state, max_attempts=3):
-    prompt = json.dumps({"goal": state["goal"], "repo_map": repo_map(), "done_md": load_done_md()})
+def planner(state, max_attempts=2):
+    prompt_data = {
+        "goal": state["goal"],
+        "repo_map": repo_map(),
+        "done_md": load_done_md(),
+        "planner_output_contract": {
+            "steps": "1-5 implementation steps",
+            "target_file": "one relative path to a task deliverable per step",
+            "forbidden_targets": ["state.json", "state.json.tmp", "repo_map.md", "done.md", ".git/**", ".github/**", "worker_loop.py", "config.json"],
+            "forbidden_steps": ["state updates", "commits", "pushes", "reports", "dispatches", "workflow or secret changes"]
+        }
+    }
+    prompt = json.dumps(prompt_data)
+    validation_feedback = None
     last_error = "unknown Planner error"
 
     for attempt in range(1, max_attempts + 1):
@@ -285,9 +303,12 @@ def planner(state, max_attempts=3):
                 model=LLM_MODEL,
                 messages=[
                     {"role": "system", "content": PLANNER_SYSTEM},
-                    {"role": "user", "content": prompt},
+                    {"role": "user", "content": (
+                        prompt if validation_feedback is None else
+                        prompt + "\n\nIMPORTANT: Your previous plan was rejected by deterministic validation. Correct this exact error and return a complete corrected JSON plan. Do not repeat the invalid target or add infrastructure/state steps. Validation error: " + validation_feedback
+                    )},
                 ],
-                max_tokens=1024,
+                max_tokens=1536,
                 temperature=0.2,
             )
             status = raw.status_code
@@ -319,6 +340,10 @@ def planner(state, max_attempts=3):
 
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
+            # Feed deterministic schema/path rejections into the next attempt.
+            # Repeating the same prompt caused identical reserved-path failures.
+            if isinstance(exc, (ValueError, TypeError, json.JSONDecodeError)):
+                validation_feedback = safe_response_excerpt(last_error, 500)
             error_response = getattr(exc, "response", None)
             if error_response is not None:
                 status = getattr(error_response, "status_code", status)
@@ -344,8 +369,11 @@ def planner(state, max_attempts=3):
                 retryable = status in (408, 409, 429) or (isinstance(status, int) and status >= 500)
             if attempt >= max_attempts or not retryable:
                 break
-            delay = min(2 ** (attempt - 1), 8)
-            print(f"[planner] retrying after {delay}s")
+            delay = min(2 ** (attempt - 1), 4)
+            print(
+                f"[planner] retrying after {delay}s "
+                f"with_validation_feedback={validation_feedback is not None}"
+            )
             time.sleep(delay)
 
     raise RuntimeError(
