@@ -1,94 +1,22 @@
 {
-  "task_id": "15752ef9-d42a-4104-bdc3-0524d3139106",
-  "goal": "PHASE 1 FINAL ACCEPTANCE \u2014 Verify the existing Task Tracker CLI implementation in sub-agent-1.  Inspect the existing files in phase1_acceptance/ before changing anything.  Required files:  - task_tracker.py - test_task_tracker.py - sample_tasks.json - README.md  Run and verify:  1. python -m py_compile phase1_acceptance/task_tracker.py 2. python -m unittest discover -s phase1_acceptance -v 3. Test CLI list, add, and complete operations using a temporary JSON file. 4. Confirm malformed JSON and invalid task data are handled correctly. 5. Confirm adding and completing tasks preserve existing records.  Fix only genuine defects in these deliverable files. Do not modify swarm infrastructure, workflows, secrets, state.json, repo_map.md, or done.md.  Commit any necessary fixes. Mark the task completed only after every verification passes. If anything fails, preserve the blocked status and report the exact error.  Send the final result to main-boss, including verification results and commit SHA.",
-  "status": "completed",
-  "steps": [
-    {
-      "id": 1,
-      "title": "Create phase1_acceptance/task_tracker.py implementing the Task Tracker CLI (list/add/complete, JSON persistence, malformed-JSON and invalid-task handling)",
-      "target_file": "phase1_acceptance/task_tracker.py",
-      "verify": "python -m py_compile phase1_acceptance/task_tracker.py && python phase1_acceptance/task_tracker.py --help >/dev/null",
-      "attempts": 2,
-      "done": true,
-      "last_error": null
-    },
-    {
-      "id": 2,
-      "title": "Create phase1_acceptance/test_task_tracker.py covering list/add/complete, malformed JSON, invalid task data, and record preservation",
-      "target_file": "phase1_acceptance/test_task_tracker.py",
-      "verify": "python -m unittest discover -s phase1_acceptance -v",
-      "attempts": 2,
-      "done": true,
-      "last_error": null
-    },
-    {
-      "id": 3,
-      "title": "Create phase1_acceptance/sample_tasks.json with valid sample task records",
-      "target_file": "phase1_acceptance/sample_tasks.json",
-      "verify": "python -c \"import json;d=json.load(open('phase1_acceptance/sample_tasks.json'));assert isinstance(d,list) and d and all('id' in t and 'title' in t for t in d)\"",
-      "attempts": 1,
-      "done": true,
-      "last_error": null
-    },
-    {
-      "id": 4,
-      "title": "Create phase1_acceptance/README.md documenting CLI usage, JSON schema, and error handling",
-      "target_file": "phase1_acceptance/README.md",
-      "verify": "test -s phase1_acceptance/README.md && grep -qi 'task_tracker.py' phase1_acceptance/README.md",
-      "attempts": 1,
-      "done": true,
-      "last_error": null
-    },
-    {
-      "id": 5,
-      "title": "Run full acceptance verification: compile, unit tests, CLI list/add/complete on a temp JSON file, malformed JSON and invalid data handling, and record preservation",
-      "target_file": "phase1_acceptance/task_tracker.py",
-      "verify": "python -m py_compile phase1_acceptance/task_tracker.py && python -m unittest discover -s phase1_acceptance -v && T=$(mktemp -d) && cp phase1_acceptance/sample_tasks.json $T/t.json && python phase1_acceptance/task_tracker.py --file $T/t.json list && python phase1_acceptance/task_tracker.py --file $T/t.json add 'Verify CLI' && python phase1_acceptance/task_tracker.py --file $T/t.json complete 1 && python -c \"import json,sys;d=json.load(open('$T/t.json'));assert len(d)>=2 and any(t.get('completed') for t in d)\" && echo '{bad json' > $T/bad.json && ! python phase1_acceptance/task_tracker.py --file $T/bad.json list && echo '[{\\\"id\\\":\\\"x\\\"}]' > $T/inv.json && ! python phase1_acceptance/task_tracker.py --file $T/inv.json list && rm -rf $T && true",
-      "attempts": 1,
-      "done": true,
-      "last_error": null
-    }
-  ],
+  "task_id": "e9678375-b8a1-4a02-a2ea-c9286c96b896",
+  "goal": "STAGE 1 ACCEPTANCE \u2014 PROVE MULTI-RUN EXECUTION AND STATE RECOVERY.  Build a self-contained Python task-list CLI inside \"multi_run_acceptance/\". It must support adding tasks, listing tasks, completing tasks, JSON persistence, input validation, and useful error handling.  Create exactly five implementation steps, in logical dependency order, with one target file per step:  1. \"multi_run_acceptance/task_store.py\" \u2014 storage and validation. 2. \"multi_run_acceptance/cli.py\" \u2014 command-line interface. 3. \"multi_run_acceptance/test_task_store.py\" \u2014 storage unit tests. 4. \"multi_run_acceptance/test_cli.py\" \u2014 CLI tests. 5. \"multi_run_acceptance/README.md\" \u2014 setup and usage documentation.  Requirements:  - Do not modify files outside \"multi_run_acceptance/\", except the worker's required state and reporting files. - Each step must have a meaningful verification command. - Preserve completed steps across worker runs. Never repeat a completed step unnecessarily. - Commit checkpoints and state after each run. - Use the automatic continuation mechanism when the two-step-per-run limit is reached. - The final verification must compile the Python files and run the complete test suite. - Test add, list, complete, invalid input, malformed JSON, and persistence. - Do not report success unless all five steps are complete and verification passes. - Send the final report to Main-Boss with the completed step count, verification results, and commit SHA.",
+  "status": "pending",
+  "steps": [],
   "max_step_retries": 2,
   "relay_count": 0,
   "max_relays": 20,
   "max_total_hours": 12,
-  "max_steps_per_run": 40,
+  "max_steps_per_run": 2,
   "max_total_steps": 120,
-  "total_steps_executed": 7,
+  "total_steps_executed": 0,
   "token_budget": 3000000,
-  "started_at": "2026-12-19T14:44:45.203843Z",
-  "last_updated": "2026-12-19T14:47:46.194392Z",
+  "started_at": "2026-12-19T16:08:10.636077Z",
+  "last_updated": "2026-12-19T16:08:10.636103Z",
   "blocked_reason": null,
-  "history": [
-    {
-      "step": 1,
-      "event": "done",
-      "ts": "2026-12-19T14:45:48.662219Z"
-    },
-    {
-      "step": 2,
-      "event": "done",
-      "ts": "2026-12-19T14:46:51.144557Z"
-    },
-    {
-      "step": 3,
-      "event": "done",
-      "ts": "2026-12-19T14:46:58.016645Z"
-    },
-    {
-      "step": 4,
-      "event": "done",
-      "ts": "2026-12-19T14:47:11.094336Z"
-    },
-    {
-      "step": 5,
-      "event": "done",
-      "ts": "2026-12-19T14:47:44.840204Z"
-    }
-  ],
+  "history": [],
   "token_usage": {
-    "input": 20800,
-    "output": 19741
+    "input": 0,
+    "output": 0
   }
 }
