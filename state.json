@@ -8,7 +8,7 @@
       "title": "Implement task storage and validation module",
       "target_file": "multi_run_acceptance/task_store.py",
       "verify": "python3 -c \"import ast,sys; src=open('multi_run_acceptance/task_store.py').read(); ast.parse(src); assert 'def add_task' in src and 'def list_tasks' in src and 'def complete_task' in src and 'def load_tasks' in src and 'def save_tasks' in src\"",
-      "attempts": 1,
+      "attempts": 2,
       "done": false,
       "last_error": "model response contains an incomplete or invalid JSON object: Unterminated string starting at: line 1 column 56 (char 55)"
     },
@@ -55,10 +55,10 @@
   "max_total_hours": 12,
   "max_steps_per_run": 2,
   "max_total_steps": 120,
-  "total_steps_executed": 1,
+  "total_steps_executed": 2,
   "token_budget": 3000000,
   "started_at": "2026-12-19T16:08:10.636077Z",
-  "last_updated": "2026-12-19T16:08:55.636596Z",
+  "last_updated": "2026-12-19T16:08:57.062101Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
