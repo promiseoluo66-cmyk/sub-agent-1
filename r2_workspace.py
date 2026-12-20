@@ -49,6 +49,12 @@ def is_sensitive_project_path(value):
     return PurePosixPath(name).suffix in SENSITIVE_SUFFIXES
 
 
+def is_reserved_workspace_path(value):
+    """Return whether a path belongs to runtime/cache storage or contains credentials."""
+    pure = PurePosixPath(str(value).replace("\\", "/"))
+    return any(part in EXCLUDED_PARTS for part in pure.parts) or is_sensitive_project_path(value)
+
+
 def _safe_relative_path(value):
     if not isinstance(value, str) or not value or "\x00" in value or "\\" in value:
         raise WorkspaceError("workspace manifest contains an invalid file path")
