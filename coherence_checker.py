@@ -22,11 +22,14 @@ def _finding(code, severity, path, message, related_paths=None):
 def _safe_path(value):
     if not isinstance(value, str) or not value.strip():
         return None
-    raw = value.replace("\\", "/")
+    raw = value.replace("\\\\", "/")
     pure = PurePosixPath(raw)
-    if pure.is_absolute() or any(part in ("", ".", "..") for part in raw.split("/")):
+    if pure.is_absolute() or any(part == ".." for part in raw.split("/")):
         return None
-    return pure.as_posix()
+    parts = [part for part in pure.parts if part not in ("", ".")]
+    if not parts:
+        return None
+    return PurePosixPath(*parts).as_posix()
 
 
 def _inside(root, relative):
