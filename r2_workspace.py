@@ -39,6 +39,17 @@ def _safe_project_id(value):
     return value
 
 
+def requires_legacy_migration(state):
+    """Keep a pre-project_id migration pending across failed R2 configuration attempts."""
+    return (
+        isinstance(state, dict)
+        and (
+            not state.get("project_id")
+            or state.get("legacy_workspace_migration_pending") is True
+        )
+    )
+
+
 def is_sensitive_project_path(value):
     name = PurePosixPath(str(value)).name.lower()
     if name in SENSITIVE_NAMES or name.startswith(("credentials.", "secrets.")):
