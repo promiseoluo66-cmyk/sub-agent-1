@@ -9,18 +9,15 @@ from worker_safety import atomic_write_json, stable_report_id, validate_relative
 class WorkerSafetyTests(unittest.TestCase):
     def test_accepts_nested_relative_path(self):
         with tempfile.TemporaryDirectory() as root:
-            self.assertEqual(
-                validate_relative_target("src/module.py", root),
-                "src/module.py",
-            )
+            self.assertEqual(validate_relative_target("src/module.py", root), "src/module.py")
 
     def test_rejects_absolute_traversal_windows_and_empty_segments(self):
         bad_paths = [
             "../escape.py",
             "src/../../escape.py",
             "/tmp/escape.py",
-            r"..\\escape.py",
-            r"C:\\temp\\escape.py",
+            "..\\escape.py",
+            "C:\\temp\\escape.py",
             "src//module.py",
             "./module.py",
         ]
@@ -47,6 +44,18 @@ class WorkerSafetyTests(unittest.TestCase):
             self.assertEqual(
                 json.loads(path.read_text(encoding="utf-8")),
                 {"status": "in_progress", "steps": [1, 2]},
+            )
+            self.assertEqual(list(Path(root).glob("*.tmp")), [])
+
+    def test_failed_serialization_preserves_previous_state(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "state.json"
+            path.write_text('{"status": "completed"}', encoding="utf-8")
+            with self.assertRaises(TypeError):
+                atomic_write_json(path, {"unsafe": object()})
+            self.assertEqual(
+                json.loads(path.read_text(encoding="utf-8")),
+                {"status": "completed"},
             )
             self.assertEqual(list(Path(root).glob("*.tmp")), [])
 
