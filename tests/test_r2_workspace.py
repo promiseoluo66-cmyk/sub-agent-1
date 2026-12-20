@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout
+from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration
 
 
 class MissingObject(Exception):
@@ -243,6 +243,19 @@ class R2WorkspaceTests(unittest.TestCase):
             self.assertFalse((workspace.root / ".github").exists())
             self.assertFalse((workspace.root / ".env").exists())
             workspace.publish()
+
+    def test_legacy_migration_remains_pending_after_project_id_is_persisted(self):
+        self.assertTrue(requires_legacy_migration({"task_id": "legacy-task"}))
+        self.assertTrue(requires_legacy_migration({
+            "task_id": "legacy-task",
+            "project_id": "legacy-task",
+            "legacy_workspace_migration_pending": True,
+        }))
+        self.assertFalse(requires_legacy_migration({
+            "task_id": "new-task",
+            "project_id": "project-123",
+            "legacy_workspace_migration_pending": False,
+        }))
 
     def test_workspace_path_policy_blocks_runtime_and_secret_paths(self):
         for value in ("node_modules/pkg/index.js", "dist/app.js", ".git/config", ".env", "private.pem"):
