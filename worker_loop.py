@@ -3,7 +3,7 @@ import os, json, subprocess, shutil, uuid, datetime, sys, re, time
 from pathlib import Path, PurePosixPath
 from openai import OpenAI, APIStatusError
 from worker_recovery import reconcile_blocked_state
-from worker_safety import atomic_write_json, validate_relative_target
+from worker_safety import atomic_write_json, atomic_write_text, validate_relative_target
 from worker_reporting import build_report_payload
 from task_state import load_current_state, save_partitioned_state
 from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
@@ -251,9 +251,29 @@ def call_llm(system, user, max_tokens):
     return r.choices[0].message.content, r.usage
 
 def run_cmd(cmd, timeout=300):
+    """Run a verification command with a hard, configurable upper timeout."""
+    if not isinstance(cmd, str) or not cmd.strip():
+        raise ValueError("verification command must be a non-empty string")
+    try:
+        ceiling = int(os.environ.get("MAX_VERIFY_TIMEOUT_SECONDS", "300"))
+    except ValueError as exc:
+        raise ValueError("MAX_VERIFY_TIMEOUT_SECONDS must be an integer") from exc
+    if not 1 <= ceiling <= 1800:
+        raise ValueError("MAX_VERIFY_TIMEOUT_SECONDS must be between 1 and 1800")
+    bounded_timeout = min(max(1, int(timeout)), ceiling)
     if shutil.which("rtk") and not cmd.startswith("rtk "):
         cmd = "rtk " + cmd
-    p = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
+    try:
+        p = subprocess.run(cmd, shell=True, capture_output=True, text=True,
+                           timeout=bounded_timeout, check=False)
+    except subprocess.TimeoutExpired as exc:
+        stdout = exc.stdout or ""
+        stderr = exc.stderr or ""
+        if isinstance(stdout, bytes):
+            stdout = stdout.decode("utf-8", errors="replace")
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", errors="replace")
+        return 124, (stdout + stderr + f"\\nverification timed out after {bounded_timeout}s")[-5000:]
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 def repo_map():
@@ -484,9 +504,7 @@ def builder(state, step, max_attempts=2):
                         f"{detail} ({location}). Return the complete corrected file."
                     ) from exc
 
-            destination = Path(path)
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(content, encoding="utf-8")
+            atomic_write_text(path, content, Path.cwd())
             print(
                 f"[builder] success attempt={attempt}/{max_attempts} "
                 f"finish_reason={finish_reason} max_tokens={max_tokens} "
@@ -694,6 +712,13 @@ def main():
     started = parse_time(state["started_at"])
     max_hours = float(state.get("max_total_hours", 12))
     steps_this_run = 0
+    try:
+        max_run_seconds = int(os.environ.get("MAX_RUN_SECONDS", "30000"))
+    except ValueError as exc:
+        raise ValueError("MAX_RUN_SECONDS must be an integer") from exc
+    if not 60 <= max_run_seconds <= 330 * 60:
+        raise ValueError("MAX_RUN_SECONDS must be between 60 and 19800")
+    run_deadline = time.monotonic() + max_run_seconds
 
     state["steps"] = order_steps(state["steps"])
     for step in state["steps"]:
@@ -708,6 +733,10 @@ def main():
             print(f"[dependency] waiting for prerequisites of step {step.get('id')}")
             continue
         if steps_this_run >= state.get("max_steps_per_run", 40):
+            break
+        if time.monotonic() >= run_deadline:
+            state.setdefault("history", []).append({"event": "run_wallclock_checkpoint", "steps_this_run": steps_this_run, "ts": now()})
+            save_state(state)
             break
         if (datetime.datetime.now(datetime.timezone.utc) - started).total_seconds() / 3600 > max_hours:
             state["status"] = "blocked"
@@ -727,7 +756,7 @@ def main():
                 state["blocked_reason"] = "max_total_steps exceeded"
                 save_state(state)
                 break
-            if steps_this_run >= state.get("max_steps_per_run", 40):
+            if steps_this_run >= state.get("max_steps_per_run", 40) or time.monotonic() >= run_deadline:
                 break
             step["attempts"] += 1
             state["total_steps_executed"] = state.get("total_steps_executed", 0) + 1
