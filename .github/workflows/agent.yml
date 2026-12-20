@@ -51,6 +51,7 @@ jobs:
           TASK: ${{ github.event.client_payload.task || '' }}
           TASK_ID: ${{ github.event.client_payload.task_id || inputs.task_id || '' }}
           EVENT: ${{ github.event.action || inputs.event || 'manual' }}
+          OBSERVABILITY_DIR: ${{ runner.temp }}/agent-observability
           MAX_STEPS_PER_RUN: "2"
           MAX_LLM_CALLS: ${{ github.event.client_payload.max_llm_calls || '60' }}
           MAX_TOKENS: ${{ github.event.client_payload.max_tokens || '3000000' }}
@@ -72,6 +73,14 @@ jobs:
           git diff --cached --quiet || git commit -m "state: $(date -u +%FT%TZ)"
           git pull --rebase
           git push
+      - name: Upload observability bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-observability-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/agent-observability/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Finalize report metadata
         id: finalize
         if: steps.worker.outputs.action == 'report'
