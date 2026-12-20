@@ -73,14 +73,19 @@ jobs:
           import json
           import os
           import subprocess
+          import uuid
           payload = json.loads(os.environ["REPORT_PAYLOAD"])
           payload["head_sha"] = subprocess.check_output(
               ["git", "rev-parse", "HEAD"], text=True
           ).strip()
+          serialized = json.dumps(payload)
+          delimiter = "REPORT_" + uuid.uuid4().hex
+          if delimiter in serialized:
+              raise RuntimeError("report output contains its delimiter")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("report_payload<<EOF\\n")
-              output.write(json.dumps(payload) + "\\n")
-              output.write("EOF\\n")
+              output.write(f"report_payload<<{delimiter}\n")
+              output.write(serialized + "\n")
+              output.write(f"{delimiter}\n")
           PY
       - name: Continue loop
         if: steps.worker.outputs.action == 'continue'

@@ -3,6 +3,7 @@ import os, json, subprocess, shutil, uuid, datetime, sys, re, time
 from pathlib import Path, PurePosixPath
 from openai import OpenAI, APIStatusError
 from worker_recovery import reconcile_blocked_state
+from worker_safety import atomic_write_json, stable_report_id, validate_relative_target
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -56,21 +57,9 @@ def parse_time(value):
 
 
 def safe_target_path(value):
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError("target_file must be a non-empty relative path")
-    raw = value.strip()
-    if "\\" in raw or raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
-        raise ValueError(f"unsafe target_file path: {raw!r}")
-    pure = PurePosixPath(raw)
-    if any(part in ("", ".", "..") for part in pure.parts):
-        raise ValueError(f"unsafe target_file path: {raw!r}")
-    normalized = pure.as_posix()
+    normalized = validate_relative_target(value, Path.cwd())
     if normalized in {"state.json", "state.json.tmp", "repo_map.md", "done.md"} or normalized.startswith(".git/"):
         raise ValueError(f"target_file is reserved: {normalized}")
-    root = Path.cwd().resolve()
-    destination = (root / normalized).resolve()
-    if destination != root and root not in destination.parents:
-        raise ValueError(f"target_file escapes repository: {normalized}")
     return normalized
 
 
@@ -100,8 +89,12 @@ def set_output(key, value):
         f.write(f"{key}={value}\n")
 
 def set_multiline_output(key, value):
-    with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-        f.write(f"{key}<<EOF\n{value}\nEOF\n")
+    delimiter = f"OUTPUT_{uuid.uuid4().hex}"
+    if delimiter in value:
+        raise ValueError("multiline output contains its generated delimiter")
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+        f.write(f"{key}<<{delimiter}\n{value}\n{delimiter}\n")
+
 
 def load_state():
     if os.path.exists(STATE_PATH):
@@ -139,11 +132,9 @@ def state_checkpoint_label():
 def save_state(state, include_paths=None):
     state["last_updated"] = now()
     state["history"] = state.get("history", [])[-30:]
-    tmp = STATE_PATH + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(state, f, indent=2)
-    os.replace(tmp, STATE_PATH)
+    atomic_write_json(STATE_PATH, state)
     commit_checkpoint(include_paths)
+
 
 def fresh_state(task, task_id):
     try:
@@ -566,8 +557,7 @@ def enforce_target_files(allowed):
                 )
 
 def emit_report(state):
-    set_output("action", "report")
-    set_multiline_output("report_payload", json.dumps({
+    payload = {
         "agent_id": AGENT_ID,
         "task_id": state["task_id"],
         "source_repo": os.environ["GITHUB_REPOSITORY"],
@@ -578,7 +568,11 @@ def emit_report(state):
         "errors": [state.get("blocked_reason")] if state.get("blocked_reason") else [],
         "head_sha": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip(),
         "report_url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}",
-    }))
+    }
+    payload["report_id"] = stable_report_id(payload)
+    set_output("action", "report")
+    set_multiline_output("report_payload", json.dumps(payload))
+
 
 def main():
     state = load_state()
@@ -591,6 +585,10 @@ def main():
             if state.get("task_id") == TASK_ID:
                 if state.get("goal") != TASK:
                     raise RuntimeError("duplicate task_id received with a different task body")
+                if current_status in ("completed", "blocked"):
+                    print(f"ignoring duplicate run_task for terminal task {TASK_ID}")
+                    set_output("action", "none")
+                    return
                 print(f"resuming duplicate delivery for task {TASK_ID}")
             elif current_status not in ("completed", "blocked"):
                 current_time = datetime.datetime.now(datetime.timezone.utc)
