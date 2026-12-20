@@ -1,0 +1,21 @@
+name: worker-ci
+on:
+  push:
+    branches: [main, "expansion/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile worker runtime
+        run: python -m py_compile worker_loop.py worker_recovery.py worker_safety.py
+      - name: Run safety and recovery tests
+        run: python -m unittest discover -s tests -v
