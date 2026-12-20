@@ -3,7 +3,8 @@ import os, json, subprocess, shutil, uuid, datetime, sys, re, time
 from pathlib import Path, PurePosixPath
 from openai import OpenAI, APIStatusError
 from worker_recovery import reconcile_blocked_state
-from worker_safety import atomic_write_json, stable_report_id, validate_relative_target
+from worker_safety import atomic_write_json, validate_relative_target
+from worker_reporting import build_report_payload
 from task_state import load_current_state, save_partitioned_state
 from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
 
@@ -572,19 +573,18 @@ def enforce_target_files(allowed):
                 )
 
 def emit_report(state):
-    payload = {
-        "agent_id": AGENT_ID,
-        "task_id": state["task_id"],
-        "source_repo": os.environ["GITHUB_REPOSITORY"],
-        "status": state["status"],
-        "steps_done": sum(1 for s in state["steps"] if s["done"]),
-        "steps_total": len(state["steps"]),
-        "summary": state.get("blocked_reason") or ("all done" if state["status"] == "completed" else "finished"),
-        "errors": [state.get("blocked_reason")] if state.get("blocked_reason") else [],
-        "head_sha": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip(),
-        "report_url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}",
-    }
-    payload["report_id"] = stable_report_id(payload)
+    head_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    payload = build_report_payload(
+        state,
+        AGENT_ID,
+        os.environ["GITHUB_REPOSITORY"],
+        head_sha,
+    )
     set_output("action", "report")
     set_multiline_output("report_payload", json.dumps(payload))
 
