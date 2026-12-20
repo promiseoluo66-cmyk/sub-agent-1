@@ -10,6 +10,7 @@ from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
 from context_manager import build_planner_context, build_step_context
 from coherence_checker import check_coherence
 from replanner import replan_trigger, apply_replanned_plan
+from dependency_recovery import order_steps
 from verification_harness import run_verification
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
@@ -694,8 +695,17 @@ def main():
     max_hours = float(state.get("max_total_hours", 12))
     steps_this_run = 0
 
+    state["steps"] = order_steps(state["steps"])
     for step in state["steps"]:
         if step["done"]:
+            continue
+        dependencies = step.get("depends_on", [])
+        if not all(
+            next((candidate.get("done", False) for candidate in state["steps"]
+                  if str(candidate.get("id")) == str(dependency)), False)
+            for dependency in dependencies
+        ):
+            print(f"[dependency] waiting for prerequisites of step {step.get('id')}")
             continue
         if steps_this_run >= state.get("max_steps_per_run", 40):
             break
