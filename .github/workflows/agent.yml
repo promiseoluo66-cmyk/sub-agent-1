@@ -32,7 +32,7 @@ jobs:
           python-version: "3.11"
       - name: Install tools
         run: |
-          pip install requests openai
+          pip install requests openai boto3
           pip install skeletree || true
           curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh || true
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -50,6 +50,12 @@ jobs:
           REPO_OWNER: ${{ github.repository_owner }}
           TASK: ${{ github.event.client_payload.task || '' }}
           TASK_ID: ${{ github.event.client_payload.task_id || inputs.task_id || '' }}
+          PROJECT_ID: ${{ github.event.client_payload.project_id || '' }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
+          R2_PREFIX: projects
           EVENT: ${{ github.event.action || inputs.event || 'manual' }}
           OBSERVABILITY_DIR: ${{ runner.temp }}/agent-observability
           MAX_STEPS_PER_RUN: "2"
@@ -69,7 +75,7 @@ jobs:
           git config user.name "agent-bot"
           git config user.email "agent-bot@users.noreply.github.com"
           find . -type d -name __pycache__ -prune -exec rm -rf {} +
-          git add -A
+          git add -- state.json state/
           git diff --cached --quiet || git commit -m "state: $(date -u +%FT%TZ)"
           git pull --rebase
           git push
