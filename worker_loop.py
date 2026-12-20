@@ -17,7 +17,7 @@ STATE_PATH = "state.json"
 
 client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL)
 
-PLANNER_SYSTEM = """You are the Planner for a repository worker. Return a plan of 1-5 implementation steps.
+PLANNER_SYSTEM = """You are the Planner for a repository worker. Return a plan of 1-20 implementation steps.
 Every step must create or update one ordinary deliverable file and include a shell verify command that exits 0 only when that file is correct.
 CRITICAL FILE SAFETY RULES:
 - NEVER set target_file to state.json, state.json.tmp, repo_map.md, done.md, or anything inside .git/.
@@ -29,7 +29,7 @@ Use the repo map to understand existing symbols; do not re-plan work already don
 If done.md has a done_commands block, incorporate those checks into the final step verify command where practical; do not create a file for the checks themselves.
 Output exactly ONE compact JSON object and nothing else:
 {"steps":[{"id":1,"title":"...","target_file":"relative/path.ext","verify":"..."}]}
-Rules: 1-5 steps; every step must have title, target_file, and verify. Never include reserved/system files. Do not repeat the object.
+Rules: 1-20 steps; every step must have title, target_file, and verify. Never include reserved/system files. Do not repeat the object.
 No markdown fences, explanations, commentary, or trailing content."""
 
 BUILDER_SYSTEM = """You are the Builder. Produce the complete file for the current step.
@@ -74,8 +74,8 @@ def safe_target_path(value):
 
 
 def validate_plan(steps):
-    if not isinstance(steps, list) or not 1 <= len(steps) <= 5:
-        raise ValueError("Planner must return between 1 and 5 steps")
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 20:
+        raise ValueError("Planner must return between 1 and 20 steps")
     seen_ids = set()
     for index, step in enumerate(steps, start=1):
         if not isinstance(step, dict):
@@ -293,7 +293,7 @@ def planner(state, max_attempts=2):
         "repo_map": repo_map(),
         "done_md": load_done_md(),
         "planner_output_contract": {
-            "steps": "1-5 implementation steps",
+            "steps": "1-20 implementation steps",
             "target_file": "one relative path to a task deliverable per step",
             "forbidden_targets": ["state.json", "state.json.tmp", "repo_map.md", "done.md", ".git/**", ".github/**", "worker_loop.py", "config.json"],
             "forbidden_steps": ["state updates", "commits", "pushes", "reports", "dispatches", "workflow or secret changes"]
@@ -318,7 +318,7 @@ def planner(state, max_attempts=2):
                         prompt + "\n\nIMPORTANT: Your previous plan was rejected by deterministic validation. Correct this exact error and return a complete corrected JSON plan. Do not repeat the invalid target or add infrastructure/state steps. Validation error: " + validation_feedback
                     )},
                 ],
-                max_tokens=1536,
+                max_tokens=4096,
                 temperature=0.2,
             )
             status = raw.status_code
@@ -390,45 +390,127 @@ def planner(state, max_attempts=2):
         f"Planner failed after {attempt} attempt(s): {safe_response_excerpt(last_error, 300)}"
     )
 
-def builder(state, step):
-    out, usage = call_llm(BUILDER_SYSTEM, build_builder_context(state, step), max_tokens=4096)
-    # Account for every paid Builder response before parsing or validating it.
-    # Validation can raise, so accounting after a successful return loses usage
-    # from malformed JSON, wrong paths, and invalid generated source.
-    add_usage(state, usage)
-    save_state(state)
-    used = state["token_usage"]["input"] + state["token_usage"]["output"]
-    if used > state.get("token_budget", 3000000):
-        state["status"] = "blocked"
-        state["blocked_reason"] = "token_budget exceeded after Builder call"
-        save_state(state)
-        raise RuntimeError(state["blocked_reason"])
-    data = json.loads(extract_json(out))
-    if not isinstance(data, dict):
-        raise ValueError("Builder response JSON root must be an object")
-    expected = safe_target_path(step.get("target_file"))
-    path = safe_target_path(data.get("path"))
-    if path != expected:
-        raise ValueError(f"Builder path mismatch: expected {expected!r}, received {path!r}")
-    content = data.get("content")
-    if not isinstance(content, str):
-        raise ValueError("Builder content must be a string")
-    # Reject invalid Python before touching the deliverable on disk. This
-    # prevents a malformed model response from replacing a previously valid file.
-    if path.endswith(".py"):
+def builder(state, step, max_attempts=2):
+    """Generate and validate one complete deliverable, retrying malformed/truncated JSON.
+
+    Every paid response is checkpointed before parsing so failed generations are
+    still included in token accounting. A retry receives the exact parse/validation
+    failure and a larger output allowance when the provider reports truncation.
+    """
+    context = build_builder_context(state, step)
+    validation_feedback = None
+    last_error = "unknown Builder error"
+
+    for attempt in range(1, max_attempts + 1):
+        raw = None
+        finish_reason = "unknown"
+        max_tokens = 8192 if attempt == 1 else 12288
+        user_content = context
+        if validation_feedback:
+            user_content += (
+                "\\n\\nCORRECTION REQUIRED: Your previous response could not be accepted. "
+                "Return the complete corrected JSON object for the same target file. "
+                "Do not truncate the content. Exact failure: " + validation_feedback
+            )
         try:
-            compile(content, path, "exec")
-        except SyntaxError as exc:
-            location = f"line {exc.lineno}, column {exc.offset}" if exc.lineno else "unknown location"
-            detail = exc.msg or "invalid Python syntax"
-            raise ValueError(
-                f"Builder generated invalid Python for {path}: {detail} ({location}). "
-                "Return the complete corrected file with this syntax error fixed."
-            ) from exc
-    destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(content, encoding="utf-8")
-    return path
+            raw = client.chat.completions.with_raw_response.create(
+                model=LLM_MODEL,
+                messages=[
+                    {"role": "system", "content": BUILDER_SYSTEM},
+                    {"role": "user", "content": user_content},
+                ],
+                max_tokens=max_tokens,
+                temperature=0.2,
+            )
+            response = raw.parse()
+            usage = response.usage
+            add_usage(state, usage)
+            save_state(state)
+
+            if not response.choices:
+                raise ValueError("Builder API response contained no choices")
+            choice = response.choices[0]
+            finish_reason = getattr(choice, "finish_reason", None) or "unknown"
+            out = choice.message.content
+            if not isinstance(out, str) or not out.strip():
+                raise ValueError(
+                    f"Builder returned empty content (finish_reason={finish_reason})"
+                )
+            if finish_reason == "length":
+                raise ValueError(
+                    f"Builder response was truncated at max_tokens={max_tokens} "
+                    f"(finish_reason=length)"
+                )
+
+            try:
+                data = json.loads(extract_json(out, max_chars=100000))
+            except (json.JSONDecodeError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Builder returned invalid or incomplete JSON "
+                    f"(finish_reason={finish_reason}): {exc}; "
+                    f"response_chars={len(out)}; excerpt={safe_response_excerpt(out, 500)!r}"
+                ) from exc
+
+            if not isinstance(data, dict):
+                raise ValueError("Builder response JSON root must be an object")
+            expected = safe_target_path(step.get("target_file"))
+            path = safe_target_path(data.get("path"))
+            if path != expected:
+                raise ValueError(
+                    f"Builder path mismatch: expected {expected!r}, received {path!r}"
+                )
+            content = data.get("content")
+            if not isinstance(content, str):
+                raise ValueError("Builder content must be a string")
+            if path.endswith(".py"):
+                try:
+                    compile(content, path, "exec")
+                except SyntaxError as exc:
+                    location = (
+                        f"line {exc.lineno}, column {exc.offset}"
+                        if exc.lineno else "unknown location"
+                    )
+                    detail = exc.msg or "invalid Python syntax"
+                    raise ValueError(
+                        f"Builder generated invalid Python for {path}: "
+                        f"{detail} ({location}). Return the complete corrected file."
+                    ) from exc
+
+            destination = Path(path)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(content, encoding="utf-8")
+            print(
+                f"[builder] success attempt={attempt}/{max_attempts} "
+                f"finish_reason={finish_reason} max_tokens={max_tokens} "
+                f"response_chars={len(out)}"
+            )
+            return path
+
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            validation_feedback = safe_response_excerpt(last_error, 1200)
+            error_response = getattr(exc, "response", None)
+            status = getattr(error_response, "status_code", getattr(raw, "status_code", None))
+            print(
+                f"[builder] attempt={attempt}/{max_attempts} failed "
+                f"http_status={status if status is not None else 'unavailable'} "
+                f"finish_reason={finish_reason} max_tokens={max_tokens} "
+                f"error={safe_response_excerpt(last_error, 900)}"
+            )
+            retryable = True
+            if isinstance(exc, APIStatusError):
+                retryable = (
+                    status in (408, 409, 429)
+                    or (isinstance(status, int) and status >= 500)
+                )
+            if attempt >= max_attempts or not retryable:
+                break
+            time.sleep(min(2 ** (attempt - 1), 4))
+
+    raise RuntimeError(
+        f"Builder failed after {attempt} attempt(s): "
+        f"{safe_response_excerpt(last_error, 1000)}"
+    )
 
 def enforce_target_files(allowed):
     # Ask Git for individual untracked files; the default status mode can collapse
