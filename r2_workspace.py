@@ -295,3 +295,99 @@ class R2Workspace:
             "bytes": sum(item["size"] for item in entries.values()),
             "cleanup_failures": cleanup_failures,
         }
+
+
+def migrate_legacy_checkout(workspace, state, repo_root="."):
+    """Import only a legacy task's project directories/files into an empty R2 workspace.
+
+    Older worker runs wrote generated deliverables into the checkout. This one-time
+    bridge is enabled only for task states that predate project_id. Worker control
+    files and state are deliberately never copied.
+    """
+    if workspace.manifest.get("files"):
+        return 0
+    if not isinstance(state, dict) or not isinstance(state.get("steps"), list):
+        return 0
+    root = Path(repo_root).resolve()
+    directories = set()
+    direct_files = set()
+    for step in state["steps"]:
+        if not isinstance(step, dict):
+            continue
+        candidates = [step.get("target_file")]
+        context_files = step.get("context_files", [])
+        if isinstance(context_files, list):
+            candidates.extend(context_files)
+        for value in candidates:
+            if not isinstance(value, str):
+                continue
+            try:
+                relative = _safe_relative_path(value)
+            except WorkspaceError:
+                continue
+            parts = PurePosixPath(relative).parts
+            if not parts or parts[0] in {"state", ".github", ".git", "__pycache__"}:
+                continue
+            if relative in {"state.json", "state.json.tmp", "repo_map.md", "done.md"}:
+                continue
+            if len(parts) > 1:
+                directories.add(parts[0])
+            else:
+                direct_files.add(relative)
+
+    candidates = set(direct_files)
+    for directory in sorted(directories):
+        folder = root / directory
+        if not folder.is_dir() or folder.is_symlink():
+            continue
+        for current, dirs, names in os.walk(folder, followlinks=False):
+            base = Path(current)
+            dirs[:] = sorted(
+                name for name in dirs
+                if name not in EXCLUDED_PARTS and not (base / name).is_symlink()
+            )
+            for name in names:
+                source = base / name
+                if source.is_symlink() or not source.is_file():
+                    continue
+                candidates.add(source.relative_to(root).as_posix())
+
+    copied = 0
+    total = 0
+    for relative in sorted(candidates):
+        try:
+            relative = _safe_relative_path(relative)
+        except WorkspaceError:
+            continue
+        if relative in {"state.json", "state.json.tmp", "repo_map.md", "done.md"}:
+            continue
+        source = root / relative
+        if source.is_symlink() or not source.is_file():
+            continue
+        resolved = source.resolve()
+        try:
+            resolved.relative_to(root)
+        except ValueError:
+            continue
+        body = source.read_bytes()
+        if len(body) > MAX_FILE_BYTES:
+            raise WorkspaceError(f"legacy project file exceeds the size limit: {relative}")
+        total += len(body)
+        if total > MAX_TOTAL_BYTES or copied >= MAX_FILES:
+            raise WorkspaceError("legacy project import exceeds workspace limits")
+        destination = workspace.root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.exists():
+            continue
+        fd, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", suffix=".tmp", dir=str(destination.parent))
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(body)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, destination)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+        copied += 1
+    return copied
