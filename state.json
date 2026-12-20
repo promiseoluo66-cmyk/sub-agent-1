@@ -1,8 +1,54 @@
 {
   "task_id": "bbdeaadd-da27-4cff-a377-d3bdbbe320e4",
   "goal": "STAGE 1 RETRY \u2014 FIVE-STEP MULTI-RUN ACCEPTANCE  Build a self-contained Python task-list CLI inside \"multi_run_acceptance/\".  Create exactly five implementation steps, in this order:  1. \"multi_run_acceptance/task_store.py\" \u2014 JSON storage, validation, add/list/complete operations. 2. \"multi_run_acceptance/cli.py\" \u2014 command-line interface. 3. \"multi_run_acceptance/test_task_store.py\" \u2014 storage unit tests. 4. \"multi_run_acceptance/test_cli.py\" \u2014 CLI tests. 5. \"multi_run_acceptance/README.md\" \u2014 setup and usage documentation.  Requirements:  - Use exactly five steps. - Keep each step's changes within its assigned target file. - Do not modify unrelated project files. - Give every step a meaningful verification command. - The worker is limited to two steps per run. - Commit state and completed work after every run. - Automatically continue when the two-step limit is reached. - On continuation, reload persisted state and skip completed steps. - Never repeat completed steps unnecessarily. - Final verification: compile all Python files and run the complete test suite. - Test adding, listing, completing, invalid input, malformed JSON, and persistence. - Do not report success unless all five steps are complete and all verification passes. - Send the final report to Main-Boss Issue #1 with task ID, completed step count, verification results, and final commit SHA.",
-  "status": "pending",
-  "steps": [],
+  "status": "in_progress",
+  "steps": [
+    {
+      "id": 1,
+      "title": "Implement multi_run_acceptance/task_store.py with JSON persistence, validation, and add/list/complete operations",
+      "target_file": "multi_run_acceptance/task_store.py",
+      "verify": "python3 -m py_compile multi_run_acceptance/task_store.py && python3 -c 'import sys; sys.path.insert(0, \"multi_run_acceptance\"); import task_store; assert hasattr(task_store, \"add_task\"); assert hasattr(task_store, \"list_tasks\"); assert hasattr(task_store, \"complete_task\"); print(\"task_store ok\")'",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 2,
+      "title": "Implement multi_run_acceptance/cli.py command-line interface wiring to task_store",
+      "target_file": "multi_run_acceptance/cli.py",
+      "verify": "python3 -m py_compile multi_run_acceptance/cli.py && grep -q 'def main' multi_run_acceptance/cli.py && python3 multi_run_acceptance/cli.py --help > /dev/null",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 3,
+      "title": "Write multi_run_acceptance/test_task_store.py unit tests covering add, list, complete, invalid input, malformed JSON, and persistence",
+      "target_file": "multi_run_acceptance/test_task_store.py",
+      "verify": "python3 -m py_compile multi_run_acceptance/test_task_store.py && python3 -m unittest discover -s multi_run_acceptance -p test_task_store.py",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 4,
+      "title": "Write multi_run_acceptance/test_cli.py tests exercising CLI add/list/complete flows and error handling",
+      "target_file": "multi_run_acceptance/test_cli.py",
+      "verify": "python3 -m py_compile multi_run_acceptance/test_cli.py && python3 -m unittest discover -s multi_run_acceptance -p test_cli.py",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 5,
+      "title": "Write multi_run_acceptance/README.md documenting setup, usage, and commands, then run final compile and full test suite verification",
+      "target_file": "multi_run_acceptance/README.md",
+      "verify": "test -s multi_run_acceptance/README.md && grep -q 'Usage' multi_run_acceptance/README.md && grep -q 'task_store.py' multi_run_acceptance/README.md && python3 -m py_compile multi_run_acceptance/task_store.py multi_run_acceptance/cli.py multi_run_acceptance/test_task_store.py multi_run_acceptance/test_cli.py && python3 -m unittest discover -s multi_run_acceptance -p 'test_*.py'",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    }
+  ],
   "max_step_retries": 2,
   "relay_count": 0,
   "max_relays": 20,
@@ -12,7 +58,7 @@
   "total_steps_executed": 0,
   "token_budget": 3000000,
   "started_at": "2026-12-20T07:27:12.626629Z",
-  "last_updated": "2026-12-20T07:27:53.521865Z",
+  "last_updated": "2026-12-20T07:27:54.493777Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
