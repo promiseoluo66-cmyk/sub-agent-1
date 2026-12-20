@@ -38,7 +38,7 @@ class ObservabilityTests(unittest.TestCase):
             history = root / "state" / task_id / "history.jsonl"
             history.parent.mkdir(parents=True)
             history.write_text(
-                json.dumps({"event": "recovered", "access_token": "must-not-leak"}) + "\\n",
+                json.dumps({"event": "recovered", "access_token": "must-not-leak"}) + "\n",
                 encoding="utf-8",
             )
             state = {
