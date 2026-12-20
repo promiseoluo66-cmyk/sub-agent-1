@@ -20,7 +20,8 @@ DEFAULT_LIMITS = {
 }
 EXCLUDED_DIRS = {
     ".git", ".venv", "venv", "__pycache__", "node_modules", ".next",
-    "dist", "build", ".pytest_cache", ".mypy_cache",
+    "dist", "build", ".pytest_cache", ".mypy_cache", ".cache", ".turbo",
+    "coverage", ".terraform", ".aws", ".ssh", ".gnupg",
 }
 SOURCE_SUFFIXES = {
     ".py", ".js", ".jsx", ".ts", ".tsx", ".json", ".toml", ".yaml",
@@ -54,7 +55,7 @@ def _safe_relative(path):
     if any(part in EXCLUDED_DIRS for part in candidate.parts):
         return None
     name = candidate.name.lower()
-    if name in {".env", ".env.local", ".env.production", ".envrc", ".npmrc", ".pypirc", ".netrc", "credentials.json", "secrets.json", "id_rsa", "id_ed25519"}:
+    if name in {".env", ".env.local", ".env.production", ".envrc", ".npmrc", ".pypirc", ".netrc", "credentials.json", "secrets.json", "id_rsa", "id_ed25519"} or name.startswith(("credentials.", "secrets." ):
         return None
     if name.startswith(".env.") and name not in {".env.example", ".env.sample", ".env.template"}:
         return None
