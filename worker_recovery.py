@@ -43,6 +43,9 @@ def reconcile_blocked_state(state, verify_command, file_exists=None):
             step["done"] = False
             step["attempts"] = 0
             step["last_error"] = "deliverable missing during blocked-task recovery"
+            step["status"] = "pending"
+            for field in ("completed_at", "result", "last_output", "verification"):
+                step.pop(field, None)
             failed_roots.append(step.get("id"))
             continue
 
@@ -58,6 +61,9 @@ def reconcile_blocked_state(state, verify_command, file_exists=None):
             step["done"] = False
             step["attempts"] = 0
             step["last_error"] = str(output)[-1500:]
+            step["status"] = "pending"
+            for field in ("completed_at", "result", "last_output", "verification"):
+                step.pop(field, None)
             failed_roots.append(step.get("id"))
 
     if failed_roots:
