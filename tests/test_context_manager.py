@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from task_state import load_current_state, save_partitioned_state
+
 from context_manager import (
     build_planner_context,
     build_step_context,
@@ -142,6 +144,34 @@ class ContextManagementTests(unittest.TestCase):
         }
         self.assertNotIn(".env", paths)
 
+
+    def test_summary_and_metrics_survive_partitioned_cross_run_reload(self):
+        state = self.base_state()
+        build_step_context(state, state["steps"][1], self.root)
+        save_partitioned_state(state, self.root)
+
+        restored = load_current_state(self.root)
+
+        self.assertEqual(restored["context_summary"], state["context_summary"])
+        self.assertEqual(restored["context_metrics"], state["context_metrics"])
+        self.assertEqual(restored["context_limits"], state["context_limits"])
+        restored["steps"][1]["done"] = True
+        next_context = json.loads(
+            build_step_context(restored, restored["steps"][1], self.root)
+        )
+        self.assertIn("Build service", next_context["project_summary"])
+        self.assertEqual(restored["context_metrics"]["last_step_id"], 2)
+
+    def test_file_content_and_inventory_limits_are_enforced(self):
+        state = self.base_state(context_limits={
+            "max_context_tokens": 12000, "max_context_chars": 48000,
+            "max_file_chars": 40, "max_total_file_chars": 60,
+            "max_history_events": 2, "max_summary_chars": 300,
+            "max_inventory_files": 3,
+        })
+        files = select_relevant_files(state, state["steps"][1], self.root)
+        self.assertLessEqual(sum(len(item["content"]) for item in files), 60)
+        self.assertTrue(all(len(item["content"]) <= 40 for item in files))
 
 if __name__ == "__main__":
     unittest.main()
