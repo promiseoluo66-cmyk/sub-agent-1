@@ -116,8 +116,6 @@ def apply_replanned_plan(state, proposed_steps, trigger):
             preserved.append(item)
             continue
         else:
-            # Keep unfinished unrelated work exactly as persisted.
-            preserved.append(item)
             continue
         preserved.append(item)
 
