@@ -136,13 +136,20 @@ def write_task_artifacts(state, report_payload, repo_root="."):
 
     history_path = Path(repo_root) / "state" / str(task_id) / "history.jsonl"
     history_output = root / "task-history.jsonl"
+    history_items = []
     if history_path.is_file():
-        history_output.write_text(history_path.read_text(encoding="utf-8"), encoding="utf-8")
+        with history_path.open("r", encoding="utf-8") as stream:
+            for line in stream:
+                if line.strip():
+                    try:
+                        history_items.append(redact(json.loads(line)))
+                    except json.JSONDecodeError:
+                        history_items.append({"event": "history_parse_error", "raw_excerpt": line[:500]})
     else:
-        history_output.write_text(
-            "".join(json.dumps(redact(item), sort_keys=True, ensure_ascii=False) + "\\n"
-                    for item in state.get("history", [])),
-            encoding="utf-8",
-        )
+        history_items = [redact(item) for item in state.get("history", [])]
+    history_output.write_text(
+        "".join(json.dumps(item, sort_keys=True, ensure_ascii=False) + "\\n" for item in history_items),
+        encoding="utf-8",
+    )
     emit_event("artifact_bundle_created", task_id, files=sorted(p.name for p in root.iterdir()))
     return root
