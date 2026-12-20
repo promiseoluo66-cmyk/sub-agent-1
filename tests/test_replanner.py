@@ -1,3 +1,4 @@
+import copy
 import unittest
 
 from replanner import apply_replanned_plan, replan_trigger
@@ -53,6 +54,28 @@ class ReplannerTests(unittest.TestCase):
         self.assertEqual(state["steps"][1]["attempts"], 0)
         self.assertFalse(state["steps"][1]["done"])
         self.assertFalse(state["steps"][2]["done"])
+
+
+    def test_invalid_replanned_dependency_graph_does_not_mutate_state(self):
+        state = {
+            "plan_version": 1, "replan_count": 0, "status": "blocked",
+            "steps": [
+                {"id": "base", "target_file": "base.py", "done": False, "depends_on": []},
+                {"id": "child", "target_file": "child.py", "done": True,
+                 "depends_on": ["base"], "result": "keep-until-commit"},
+            ],
+            "history": [{"event": "existing"}],
+        }
+        before = copy.deepcopy(state)
+        with self.assertRaisesRegex(ValueError, "missing dependencies"):
+            apply_replanned_plan(
+                state,
+                [{"id": "new", "target_file": "new.py", "verify": "true",
+                  "depends_on": ["not-in-plan"]}],
+                {"kind": "repeated_step_failure", "failed_step_id": "base",
+                 "affected_paths": ["base.py"]},
+            )
+        self.assertEqual(state, before)
 
     def test_duplicate_proposed_ids_are_rejected(self):
         state = {"plan_version": 1, "steps": [], "history": []}

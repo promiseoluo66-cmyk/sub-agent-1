@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from worker_safety import validate_relative_target
+from dependency_recovery import dependency_graph, invalidate_downstream
 
 
 def reconcile_blocked_state(state, verify_command, file_exists=None):
@@ -18,8 +19,10 @@ def reconcile_blocked_state(state, verify_command, file_exists=None):
     if not isinstance(steps, list) or not steps:
         raise ValueError("blocked task has no persisted implementation steps")
 
+    dependency_graph(steps)  # Reject malformed graphs before changing persisted task state.
     exists = file_exists or (lambda value: Path(value).is_file())
     verified = []
+    failed_roots = []
     for step in steps:
         if not isinstance(step, dict):
             raise ValueError("persisted task contains an invalid step")
@@ -40,6 +43,10 @@ def reconcile_blocked_state(state, verify_command, file_exists=None):
             step["done"] = False
             step["attempts"] = 0
             step["last_error"] = "deliverable missing during blocked-task recovery"
+            step["status"] = "pending"
+            for field in ("completed_at", "result", "last_output", "verification"):
+                step.pop(field, None)
+            failed_roots.append(step.get("id"))
             continue
 
         try:
@@ -54,6 +61,15 @@ def reconcile_blocked_state(state, verify_command, file_exists=None):
             step["done"] = False
             step["attempts"] = 0
             step["last_error"] = str(output)[-1500:]
+            step["status"] = "pending"
+            for field in ("completed_at", "result", "last_output", "verification"):
+                step.pop(field, None)
+            failed_roots.append(step.get("id"))
+
+    if failed_roots:
+        invalidate_downstream(
+            state, failed_roots, "upstream deliverable failed blocked-task recovery"
+        )
 
     state["status"] = "in_progress"
     state["blocked_reason"] = None

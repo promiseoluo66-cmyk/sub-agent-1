@@ -57,6 +57,39 @@ class RecoverySafetyTests(unittest.TestCase):
                 state, lambda command: (0, "ok"), file_exists=lambda path: True
             )
 
+
+    def test_failed_upstream_verification_invalidates_completed_descendants(self):
+        state = {
+            "status": "blocked",
+            "steps": [
+                {"id": "base", "target_file": "src/base.py", "verify": "base",
+                 "done": True, "attempts": 1, "verification": {"passed": True},
+                 "result": "stale"},
+                {"id": "child", "target_file": "src/child.py", "verify": "child",
+                 "depends_on": ["base"], "done": True, "attempts": 2,
+                 "verification": {"passed": True}},
+                {"id": "independent", "target_file": "src/other.py", "verify": "independent",
+                 "done": True, "attempts": 1},
+            ],
+            "history": [],
+        }
+        reconcile_blocked_state(
+            state, lambda command: (1, "base verification failed") if command == "base" else (0, "ok"),
+            file_exists=lambda path: True,
+        )
+        by_id = {step["id"]: step for step in state["steps"]}
+        self.assertFalse(by_id["base"]["done"])
+        self.assertNotIn("verification", by_id["base"])
+        self.assertNotIn("result", by_id["base"])
+        self.assertFalse(by_id["child"]["done"])
+        self.assertEqual(by_id["child"]["attempts"], 0)
+        self.assertNotIn("verification", by_id["child"])
+        self.assertTrue(by_id["independent"]["done"])
+        events = [event for event in state["history"]
+                  if event.get("event") == "dependency_invalidation"]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["invalidated_step_ids"], ["child"])
+
     def test_rejects_non_blocked_state(self):
         state = self._state()
         state["status"] = "in_progress"
