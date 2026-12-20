@@ -343,3 +343,30 @@ class TaskStore:
 
     def complete(self, task_id: int) -> Dict[str, Any]:
         return complete_task(task_id, self.path)
+
+
+# ---------------------------------------------------------------------------
+# Object-oriented facade
+# ---------------------------------------------------------------------------
+
+# Compatibility name used by callers that prefer a store-specific exception.
+StoreError = StorageError
+
+
+class TaskStore:
+    """Convenience facade that binds task operations to one JSON file."""
+
+    def __init__(self, path: Optional[PathLike] = None) -> None:
+        self.path = _resolve_path(path)
+
+    def add(self, title: str) -> Dict[str, Any]:
+        return add_task(title, self.path)
+
+    def list(self, include_done: bool = True) -> List[Dict[str, Any]]:
+        return list_tasks(self.path, include_completed=include_done)
+
+    def get(self, task_id: int) -> Dict[str, Any]:
+        return get_task(task_id, self.path)
+
+    def complete(self, task_id: int) -> Dict[str, Any]:
+        return complete_task(task_id, self.path)
