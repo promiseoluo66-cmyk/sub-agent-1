@@ -1,7 +1,7 @@
 {
   "task_id": "bbdeaadd-da27-4cff-a377-d3bdbbe320e4",
   "goal": "STAGE 1 RETRY \u2014 FIVE-STEP MULTI-RUN ACCEPTANCE  Build a self-contained Python task-list CLI inside \"multi_run_acceptance/\".  Create exactly five implementation steps, in this order:  1. \"multi_run_acceptance/task_store.py\" \u2014 JSON storage, validation, add/list/complete operations. 2. \"multi_run_acceptance/cli.py\" \u2014 command-line interface. 3. \"multi_run_acceptance/test_task_store.py\" \u2014 storage unit tests. 4. \"multi_run_acceptance/test_cli.py\" \u2014 CLI tests. 5. \"multi_run_acceptance/README.md\" \u2014 setup and usage documentation.  Requirements:  - Use exactly five steps. - Keep each step's changes within its assigned target file. - Do not modify unrelated project files. - Give every step a meaningful verification command. - The worker is limited to two steps per run. - Commit state and completed work after every run. - Automatically continue when the two-step limit is reached. - On continuation, reload persisted state and skip completed steps. - Never repeat completed steps unnecessarily. - Final verification: compile all Python files and run the complete test suite. - Test adding, listing, completing, invalid input, malformed JSON, and persistence. - Do not report success unless all five steps are complete and all verification passes. - Send the final report to Main-Boss Issue #1 with task ID, completed step count, verification results, and final commit SHA.",
-  "status": "in_progress",
+  "status": "blocked",
   "steps": [
     {
       "id": 1,
@@ -58,8 +58,8 @@
   "total_steps_executed": 4,
   "token_budget": 3000000,
   "started_at": "2026-12-20T07:27:12.626629Z",
-  "last_updated": "2026-12-20T07:30:33.874396Z",
-  "blocked_reason": null,
+  "last_updated": "2026-12-20T07:30:35.149480Z",
+  "blocked_reason": "step 3 failed: all last):\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/multi_run_acceptance/test_task_store.py\", line 18, in setUp\n    self.store = task_store.TaskStore(self.store_path)\n                 ^^^^^^^",
   "history": [
     {
       "step": 1,
