@@ -59,6 +59,7 @@ def initialize_workspace(state):
             emit_event("legacy_project_files_migrated", state.get("task_id"), project_id=project_id, files_migrated=migrated_files)
     WORKSPACE_ROOT = workspace_path.resolve()
     PROJECT_WORKSPACE = workspace
+    state["workspace_backend"] = "cloudflare_r2"
     emit_event("project_workspace_restored", state.get("task_id"), project_id=project_id, files_restored=restored_files, backend="cloudflare_r2")
     return workspace
 
@@ -680,6 +681,7 @@ def main():
             initialize_workspace(state)
         except WorkspaceError as exc:
             state["status"] = "blocked"
+            state["workspace_backend"] = "unavailable"
             state["blocked_reason"] = f"R2 workspace unavailable: {exc}"
             save_state(state)
             emit_report(state)
@@ -702,6 +704,7 @@ def main():
         initialize_workspace(state)
     except WorkspaceError as exc:
         state["status"] = "blocked"
+        state["workspace_backend"] = "unavailable"
         state["blocked_reason"] = f"R2 workspace unavailable: {exc}"
         save_state(state)
         emit_report(state)
