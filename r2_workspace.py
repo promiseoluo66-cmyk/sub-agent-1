@@ -27,7 +27,7 @@ SENSITIVE_NAMES = {
 }
 SAFE_ENV_TEMPLATES = {".env.example", ".env.sample", ".env.template"}
 SENSITIVE_SUFFIXES = {".pem", ".key", ".p12", ".pfx"}
-EXCLUDED_PARTS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache"}
+EXCLUDED_PARTS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".venv", "venv", "node_modules", ".next", "dist", "build", ".cache", ".turbo", "coverage", ".terraform", ".aws", ".ssh", ".gnupg"}
 
 
 class WorkspaceError(RuntimeError):
@@ -42,7 +42,7 @@ def _safe_project_id(value):
 
 def is_sensitive_project_path(value):
     name = PurePosixPath(str(value)).name.lower()
-    if name in SENSITIVE_NAMES:
+    if name in SENSITIVE_NAMES or name.startswith(("credentials.", "secrets.")):
         return True
     if name.startswith(".env.") and name not in SAFE_ENV_TEMPLATES:
         return True
