@@ -14,7 +14,7 @@ from replanner import replan_trigger, apply_replanned_plan
 from dependency_recovery import order_steps
 from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
-from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration
+from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -575,18 +575,8 @@ def enforce_target_files(allowed, before_snapshot=None, root=None):
     """Reject Builder writes outside the current planned deliverable set."""
     root = Path(root or WORKSPACE_ROOT).resolve()
     allowed_paths = {safe_target_path(path, root) for path in allowed}
-    before_snapshot = before_snapshot or {}
     after_snapshot = PROJECT_WORKSPACE.local_snapshot()
-    changed = {
-        path for path in set(before_snapshot) | set(after_snapshot)
-        if before_snapshot.get(path) != after_snapshot.get(path)
-    }
-    unexpected = sorted(changed - allowed_paths)
-    if unexpected:
-        raise ValueError(
-            "Builder changed files outside its planned deliverables: "
-            + ", ".join(unexpected[:20])
-        )
+    return validate_workspace_changes(before_snapshot or {}, after_snapshot, allowed_paths)
 
 def emit_report(state):
     head_sha = subprocess.run(
@@ -804,6 +794,11 @@ def main():
                 workspace_metrics = PROJECT_WORKSPACE.publish()
                 emit_event("project_workspace_published", state.get("task_id"), project_id=state.get("project_id"), files=workspace_metrics["files"], bytes=workspace_metrics["bytes"], cleanup_failures=workspace_metrics["cleanup_failures"])
                 rc, out = run_cmd(step["verify"], cwd=WORKSPACE_ROOT)
+                enforce_target_files(
+                    {s["target_file"] for s in state["steps"]},
+                    before_snapshot=workspace_before,
+                    root=WORKSPACE_ROOT,
+                )
                 elapsed = max(0.0, (parse_time(now()) - parse_time(step["attempt_started_at"])).total_seconds())
                 step["duration_seconds"] = round(float(step.get("duration_seconds", 0) or 0) + elapsed, 3)
                 step["attempt_completed_at"] = now()
@@ -824,7 +819,7 @@ def main():
                 step["status"] = "blocked"
                 step["attempt_completed_at"] = now()
                 state["status"] = "blocked"
-                state["blocked_reason"] = f"R2 workspace failure: {exc}"
+                state["blocked_reason"] = f"project workspace error: {exc}"
                 emit_event("project_workspace_failed", state.get("task_id"), error=safe_response_excerpt(exc, 500))
                 save_state(state)
                 break
