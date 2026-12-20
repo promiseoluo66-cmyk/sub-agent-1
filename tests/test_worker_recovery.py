@@ -53,12 +53,21 @@ class RecoverySafetyTests(unittest.TestCase):
                     )
                 self.assertEqual(called, [])
 
-    def test_rejects_reserved_worker_paths(self):
+    def test_rejects_git_and_sensitive_project_paths(self):
+        for target in (".git/config", ".env", "secrets.json"):
+            with self.subTest(target=target):
+                state = self._state(target)
+                with self.assertRaises(ValueError):
+                    reconcile_blocked_state(
+                        state, lambda command: (0, "ok"), file_exists=lambda path: True
+                    )
+
+    def test_allows_project_state_json_deliverable(self):
         state = self._state("state.json")
-        with self.assertRaises(ValueError):
-            reconcile_blocked_state(
-                state, lambda command: (0, "ok"), file_exists=lambda path: True
-            )
+        verified = reconcile_blocked_state(
+            state, lambda command: (0, "ok"), file_exists=lambda path: True
+        )
+        self.assertEqual(verified, [1])
 
 
     def test_failed_upstream_verification_invalidates_completed_descendants(self):
