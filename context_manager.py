@@ -18,7 +18,7 @@ DEFAULT_LIMITS = {
 }
 EXCLUDED_DIRS = {
     ".git", ".venv", "venv", "__pycache__", "node_modules", ".next",
-    "dist", "build", ".pytest_cache", ".mypy_cache",
+    "dist", "build", "state", ".pytest_cache", ".mypy_cache",
 }
 SOURCE_SUFFIXES = {
     ".py", ".js", ".jsx", ".ts", ".tsx", ".json", ".toml", ".yaml",
