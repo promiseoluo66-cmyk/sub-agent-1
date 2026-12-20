@@ -27,7 +27,9 @@ def reconcile_blocked_state(state, verify_command, file_exists=None):
         if not isinstance(target, str) or not target.strip():
             raise ValueError("persisted step is missing target_file")
         try:
-            validate_relative_target(target, Path.cwd())
+            normalized_target = validate_relative_target(target, Path.cwd())
+            if normalized_target in {"state.json", "state.json.tmp", "repo_map.md", "done.md"} or normalized_target.startswith(".git/"):
+                raise ValueError("persisted step targets a reserved worker file")
         except ValueError as exc:
             raise ValueError("persisted step contains an unsafe target_file") from exc
         command = step.get("verify")
