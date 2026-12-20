@@ -50,7 +50,7 @@
     }
   ],
   "max_step_retries": 2,
-  "relay_count": 0,
+  "relay_count": 1,
   "max_relays": 20,
   "max_total_hours": 12,
   "max_steps_per_run": 2,
@@ -58,7 +58,7 @@
   "total_steps_executed": 2,
   "token_budget": 3000000,
   "started_at": "2026-12-20T07:27:12.626629Z",
-  "last_updated": "2026-12-20T07:29:45.998048Z",
+  "last_updated": "2026-12-20T07:29:46.918451Z",
   "blocked_reason": null,
   "history": [
     {
