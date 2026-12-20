@@ -86,14 +86,19 @@ def _imports_from_content(content):
     return imports
 
 
-def _read_bounded(path, limit):
+def _read_bounded(path, limit, root="."):
     try:
-        if not path.is_file() or path.is_symlink():
+        root_path = Path(root).resolve()
+        candidate = Path(path)
+        resolved = candidate.resolve(strict=False)
+        if not resolved.is_relative_to(root_path):
             return None
-        if path.stat().st_size > limit * 8:
+        if not resolved.is_file() or resolved.is_symlink():
             return None
-        return path.read_text(encoding="utf-8", errors="replace")[:limit]
-    except (OSError, UnicodeError):
+        if resolved.stat().st_size > limit * 8:
+            return None
+        return resolved.read_text(encoding="utf-8", errors="replace")[:limit]
+    except (OSError, UnicodeError, RuntimeError):
         return None
 
 
@@ -129,7 +134,7 @@ def select_relevant_files(state, step, root=".", limits=None):
         add(path, "planner-declared context", 900)
 
     target_path = Path(root) / target
-    target_content = _read_bounded(target_path, limits["max_file_chars"]) or ""
+    target_content = _read_bounded(target_path, limits["max_file_chars"], root) or ""
     import_terms = _imports_from_content(target_content)
     target_terms = _terms(Path(target).stem + " " + step.get("title", "") + " " + state.get("goal", ""))
     target_parent = Path(target).parent
@@ -167,7 +172,7 @@ def select_relevant_files(state, step, root=".", limits=None):
         if remaining <= 0:
             break
         allowance = min(limits["max_file_chars"], remaining)
-        body = _read_bounded(Path(root) / item["path"], allowance)
+        body = _read_bounded(Path(root) / item["path"], allowance, root)
         if body is None:
             continue
         result.append({**item, "content": body})
@@ -235,6 +240,10 @@ def build_step_context(state, step, root="."):
         "step": step.get("title", ""),
         "step_id": step.get("id"),
         "target_file": step.get("target_file"),
+        "existing_target_content": next(
+            (item["content"] for item in files if item["path"] == step.get("target_file")),
+            None,
+        ),
         "verify": step.get("verify"),
         "last_error": step.get("last_error"),
         "validation_error": step.get("last_error"),
@@ -280,7 +289,7 @@ def build_planner_context(state, root="."):
     for path in inventory:
         if Path(path).name.lower() not in PINNED_NAMES or overview_remaining <= 0:
             continue
-        body = _read_bounded(Path(root) / path, min(2000, overview_remaining))
+        body = _read_bounded(Path(root) / path, min(2000, overview_remaining), root)
         if body is not None:
             overview_files.append({"path": path, "content": body})
             overview_remaining -= len(body)
