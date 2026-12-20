@@ -7,7 +7,6 @@ partially updated workspace snapshot.
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import mimetypes
 import os
@@ -287,10 +286,11 @@ class R2Workspace:
         for offset in range(0, len(obsolete), 1000):
             batch = obsolete[offset:offset + 1000]
             try:
-                self.client.delete_objects(
+                response = self.client.delete_objects(
                     Bucket=self.bucket,
                     Delete={"Objects": [{"Key": key} for key in batch], "Quiet": True},
                 )
+                cleanup_failures += len(response.get("Errors", []))
             except Exception:
                 # The manifest is already committed; stale immutable blobs are a
                 # storage-cleanup issue, not a failed workspace publication.
