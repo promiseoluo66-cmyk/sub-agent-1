@@ -13,7 +13,7 @@ def validate_relative_target(value, root=None):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("target_file must be a non-empty relative path")
     raw = value.strip()
-    if "\\\\" in raw or raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
+    if "\\" in raw or raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
         raise ValueError(f"unsafe target_file path: {raw!r}")
     if any(part in ("", ".", "..") for part in raw.split("/")):
         raise ValueError(f"unsafe target_file path: {raw!r}")
@@ -35,7 +35,7 @@ def atomic_write_json(path, value):
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(value, stream, indent=2)
-            stream.write("\\n")
+            stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, destination)
