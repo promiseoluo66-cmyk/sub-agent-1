@@ -36,13 +36,15 @@ def initialize_workspace(state):
     """Restore the project snapshot from R2 before planning, building, or recovery."""
     global WORKSPACE_ROOT, PROJECT_WORKSPACE
     persisted_project_id = state.get("project_id")
-    legacy_task_state = not persisted_project_id
+    legacy_task_state = (not persisted_project_id) or state.get("legacy_workspace_migration_pending") is True
     if persisted_project_id and PROJECT_ID and persisted_project_id != PROJECT_ID:
         raise WorkspaceError("dispatched project_id does not match the persisted task project")
     project_id = persisted_project_id or PROJECT_ID or state.get("task_id")
     if not project_id:
         raise WorkspaceError("task has no project_id or task_id for workspace isolation")
     state["project_id"] = project_id
+    if legacy_task_state:
+        state["legacy_workspace_migration_pending"] = True
     if PROJECT_WORKSPACE is not None:
         if PROJECT_WORKSPACE.project_id != project_id:
             raise WorkspaceError("one worker run cannot switch project workspaces")
@@ -52,11 +54,13 @@ def initialize_workspace(state):
     workspace = R2Workspace.from_env(project_id, workspace_path)
     restored_files = workspace.restore()
     migrated_files = 0
-    if legacy_task_state and restored_files == 0:
-        migrated_files = migrate_legacy_checkout(workspace, state, Path.cwd())
-        if migrated_files:
-            workspace.publish()
-            emit_event("legacy_project_files_migrated", state.get("task_id"), project_id=project_id, files_migrated=migrated_files)
+    if legacy_task_state:
+        if restored_files == 0:
+            migrated_files = migrate_legacy_checkout(workspace, state, Path.cwd())
+            if migrated_files:
+                workspace.publish()
+                emit_event("legacy_project_files_migrated", state.get("task_id"), project_id=project_id, files_migrated=migrated_files)
+        state["legacy_workspace_migration_pending"] = False
     WORKSPACE_ROOT = workspace_path.resolve()
     PROJECT_WORKSPACE = workspace
     state["workspace_backend"] = "cloudflare_r2"
