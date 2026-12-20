@@ -29,7 +29,7 @@ SOURCE_SUFFIXES = {
 }
 PINNED_NAMES = {
     "readme.md", "pyproject.toml", "package.json", "requirements.txt",
-    "cargo.toml", "go.mod", "composer.json", "pubspec.yaml",
+    "cargo.toml", "go.mod", "composer.json", "pubspec.yaml", ".gitignore", ".dockerignore", ".editorconfig",
 }
 
 
@@ -51,9 +51,12 @@ def _safe_relative(path):
     normalized = candidate.as_posix()
     if not normalized or normalized == ".":
         return None
-    if any(part in EXCLUDED_DIRS or part.startswith(".") for part in candidate.parts):
+    if any(part in EXCLUDED_DIRS for part in candidate.parts):
         return None
-    if candidate.name.lower() in {".env", ".env.local", "state.json", "credentials.json"}:
+    name = candidate.name.lower()
+    if name in {".env", ".env.local", ".env.production", "state.json", "credentials.json"}:
+        return None
+    if name.startswith(".env.") and name not in {".env.example", ".env.sample", ".env.template"}:
         return None
     return normalized
 
@@ -63,7 +66,7 @@ def repository_inventory(root=".", limit=250):
     root = Path(root)
     paths = []
     for current, dirs, files in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in EXCLUDED_DIRS and not d.startswith("."))
+        dirs[:] = sorted(d for d in dirs if d not in EXCLUDED_DIRS)
         relative_dir = Path(current).relative_to(root)
         for filename in sorted(files):
             path = (relative_dir / filename).as_posix()
@@ -92,10 +95,12 @@ def _read_bounded(path, limit, root="."):
     try:
         root_path = Path(root).resolve()
         candidate = Path(path)
+        if candidate.is_symlink():
+            return None
         resolved = candidate.resolve(strict=False)
         if not resolved.is_relative_to(root_path):
             return None
-        if not resolved.is_file() or resolved.is_symlink():
+        if not resolved.is_file():
             return None
         if resolved.stat().st_size > limit * 8:
             return None
