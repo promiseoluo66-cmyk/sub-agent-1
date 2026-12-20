@@ -54,6 +54,13 @@ jobs:
           MAX_STEPS_PER_RUN: "2"
           MAX_LLM_CALLS: ${{ github.event.client_payload.max_llm_calls || '60' }}
           MAX_TOKENS: ${{ github.event.client_payload.max_tokens || '3000000' }}
+          MAX_CONTEXT_TOKENS: ${{ github.event.client_payload.max_context_tokens || '12000' }}
+          MAX_CONTEXT_CHARS: ${{ github.event.client_payload.max_context_chars || '48000' }}
+          MAX_CONTEXT_FILE_CHARS: ${{ github.event.client_payload.max_context_file_chars || '12000' }}
+          MAX_CONTEXT_TOTAL_FILE_CHARS: ${{ github.event.client_payload.max_context_total_file_chars || '24000' }}
+          MAX_CONTEXT_HISTORY_EVENTS: ${{ github.event.client_payload.max_context_history_events || '8' }}
+          MAX_CONTEXT_SUMMARY_CHARS: ${{ github.event.client_payload.max_context_summary_chars || '6000' }}
+          MAX_CONTEXT_INVENTORY_FILES: ${{ github.event.client_payload.max_context_inventory_files || '250' }}
         run: python worker_loop.py
       - name: Commit state (always)
         if: always()
