@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration
+from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
 
 
 class MissingObject(Exception):
@@ -243,6 +243,22 @@ class R2WorkspaceTests(unittest.TestCase):
             self.assertFalse((workspace.root / ".github").exists())
             self.assertFalse((workspace.root / ".env").exists())
             workspace.publish()
+
+    def test_workspace_change_validation_allows_only_planned_paths(self):
+        changed = validate_workspace_changes(
+            {"README.md": "old"},
+            {"README.md": "new", "src/app.py": "hash"},
+            {"README.md", "src/app.py"},
+        )
+        self.assertEqual(changed, {"README.md", "src/app.py"})
+
+    def test_workspace_change_validation_rejects_unplanned_new_or_modified_files(self):
+        with self.assertRaisesRegex(WorkspaceError, "outside planned deliverables"):
+            validate_workspace_changes(
+                {"README.md": "old"},
+                {"README.md": "new", "secrets.txt": "hash"},
+                {"README.md"},
+            )
 
     def test_legacy_migration_remains_pending_after_project_id_is_persisted(self):
         self.assertTrue(requires_legacy_migration({"task_id": "legacy-task"}))
