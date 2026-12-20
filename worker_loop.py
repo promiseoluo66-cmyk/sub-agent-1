@@ -7,6 +7,7 @@ from worker_safety import atomic_write_json, validate_relative_target
 from worker_reporting import build_report_payload
 from task_state import load_current_state, save_partitioned_state
 from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
+from context_manager import build_planner_context, build_step_context
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -167,6 +168,15 @@ def fresh_state(task, task_id):
         "blocked_reason": None,
         "history": [],
         "token_usage": {"input": 0, "output": 0},
+        "context_limits": {
+            "max_context_tokens": int(os.environ.get("MAX_CONTEXT_TOKENS", "12000")),
+            "max_context_chars": int(os.environ.get("MAX_CONTEXT_CHARS", "48000")),
+            "max_file_chars": int(os.environ.get("MAX_CONTEXT_FILE_CHARS", "12000")),
+            "max_total_file_chars": int(os.environ.get("MAX_CONTEXT_TOTAL_FILE_CHARS", "24000")),
+            "max_history_events": int(os.environ.get("MAX_CONTEXT_HISTORY_EVENTS", "8")),
+            "max_summary_chars": int(os.environ.get("MAX_CONTEXT_SUMMARY_CHARS", "6000")),
+            "max_inventory_files": int(os.environ.get("MAX_CONTEXT_INVENTORY_FILES", "250")),
+        },
     }
 
 def add_usage(state, usage):
@@ -257,22 +267,7 @@ def done_commands():
     return [line.strip() for line in block.splitlines() if line.strip() and not line.strip().startswith("#")]
 
 def build_builder_context(state, step):
-    return json.dumps({
-        "goal": state["goal"],
-        "repo_map": repo_map(),
-        "created_files": [s.get("target_file") for s in state["steps"] if s["done"]],
-        "step": step["title"],
-        "target_file": step.get("target_file"),
-        "existing_target_content": (
-            Path(step["target_file"]).read_text(encoding="utf-8")
-            if Path(step["target_file"]).is_file()
-            else None
-        ),
-        "verify": step.get("verify"),
-        "last_error": step.get("last_error"),
-        "validation_error": step.get("last_error"),
-        "builder_instruction": "Correct the exact previous error. Return the complete corrected target file; do not repeat invalid syntax.",
-    })
+    return build_step_context(state, step)
 
 def safe_response_excerpt(value, limit=1000):
     text = str(value or "")
@@ -286,18 +281,8 @@ def safe_response_excerpt(value, limit=1000):
 
 
 def planner(state, max_attempts=2):
-    prompt_data = {
-        "goal": state["goal"],
-        "repo_map": repo_map(),
-        "done_md": load_done_md(),
-        "planner_output_contract": {
-            "steps": "1-20 implementation steps",
-            "target_file": "one relative path to a task deliverable per step",
-            "forbidden_targets": ["state.json", "state.json.tmp", "repo_map.md", "done.md", ".git/**", ".github/**", "worker_loop.py", "config.json"],
-            "forbidden_steps": ["state updates", "commits", "pushes", "reports", "dispatches", "workflow or secret changes"]
-        }
-    }
-    prompt = json.dumps(prompt_data)
+    state["done_commands"] = done_commands()
+    prompt = build_planner_context(state)
     validation_feedback = None
     last_error = "unknown Planner error"
 
