@@ -63,6 +63,25 @@ jobs:
           git diff --cached --quiet || git commit -m "state: $(date -u +%FT%TZ)"
           git pull --rebase
           git push
+      - name: Finalize report metadata
+        id: finalize
+        if: steps.worker.outputs.action == 'report'
+        env:
+          REPORT_PAYLOAD: ${{ steps.worker.outputs.report_payload }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+          payload = json.loads(os.environ["REPORT_PAYLOAD"])
+          payload["head_sha"] = subprocess.check_output(
+              ["git", "rev-parse", "HEAD"], text=True
+          ).strip()
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("report_payload<<EOF\\n")
+              output.write(json.dumps(payload) + "\\n")
+              output.write("EOF\\n")
+          PY
       - name: Continue loop
         if: steps.worker.outputs.action == 'continue'
         uses: peter-evans/repository-dispatch@v3
@@ -78,4 +97,4 @@ jobs:
           token: ${{ secrets.GH_PAT }}
           repository: ${{ github.repository_owner }}/main-boss
           event-type: agent_report
-          client-payload: ${{ steps.worker.outputs.report_payload }}
+          client-payload: ${{ steps.finalize.outputs.report_payload }}
