@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 import os, json, subprocess, shutil, uuid, datetime, sys, re, time
 from pathlib import Path, PurePosixPath
-from openai import OpenAI, APIStatusError
+from openai import OpenAI
 from worker_recovery import reconcile_blocked_state
-from worker_safety import atomic_write_json, validate_relative_target
+from worker_safety import atomic_write_json, atomic_write_text, validate_relative_target
+from execution_hardening import retry_delay_seconds, retryable_provider_error, run_isolated_command
 from worker_reporting import build_report_payload
 from task_state import load_current_state, save_partitioned_state
 from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
@@ -25,10 +26,10 @@ TASK_ID = os.environ.get("TASK_ID", "").strip()
 EVENT = os.environ.get("EVENT", "manual")
 STATE_PATH = "state.json"
 
-client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL)
+client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, max_retries=0, timeout=120.0)
 
 PLANNER_SYSTEM = """You are the Planner for a repository worker. Return a plan of 1-20 implementation steps.
-Every step must create or update one ordinary deliverable file and include a shell verify command that exits 0 only when that file is correct. When useful, include optional context_files (relative paths to existing interfaces/contracts) and depends_on (prior step IDs) so the worker can retrieve exact dependencies.
+Every step must create or update one ordinary deliverable file and include one verification command that exits 0 only when that file is correct. Verification must be a single executable plus arguments; do not use shell pipes, redirects, chaining, substitutions, or other shell syntax. When useful, include optional context_files (relative paths to existing interfaces/contracts) and depends_on (prior step IDs) so the worker can retrieve exact dependencies.
 CRITICAL FILE SAFETY RULES:
 - NEVER set target_file to state.json, state.json.tmp, repo_map.md, done.md, or anything inside .git/.
 - NEVER create a step to update state, commit, push, report, dispatch, or modify workflow/secrets/swarm infrastructure. The runtime handles those operations.
@@ -251,10 +252,17 @@ def call_llm(system, user, max_tokens):
     return r.choices[0].message.content, r.usage
 
 def run_cmd(cmd, timeout=300):
-    if shutil.which("rtk") and not cmd.startswith("rtk "):
+    """Run one bounded verification command without a shell or inherited secrets."""
+    try:
+        ceiling = int(os.environ.get("MAX_VERIFY_TIMEOUT_SECONDS", "300"))
+    except ValueError as exc:
+        raise ValueError("MAX_VERIFY_TIMEOUT_SECONDS must be an integer") from exc
+    if not 1 <= ceiling <= 1800:
+        raise ValueError("MAX_VERIFY_TIMEOUT_SECONDS must be between 1 and 1800")
+    bounded_timeout = min(max(1, int(timeout)), ceiling)
+    if shutil.which("rtk") and not cmd.lstrip().startswith("rtk "):
         cmd = "rtk " + cmd
-    p = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
-    return p.returncode, (p.stdout or "") + (p.stderr or "")
+    return run_isolated_command(cmd, bounded_timeout, cwd=Path.cwd())
 
 def repo_map():
     path = "repo_map.md"
@@ -379,12 +387,11 @@ def planner(state, max_attempts=2):
                 f"response_body={excerpt!r}"
             )
 
-            retryable = True
-            if isinstance(exc, APIStatusError):
-                retryable = status in (408, 409, 429) or (isinstance(status, int) and status >= 500)
+            headers = getattr(error_response, "headers", {}) if error_response is not None else {}
+            retryable = retryable_provider_error(exc)
             if attempt >= max_attempts or not retryable:
                 break
-            delay = min(2 ** (attempt - 1), 4)
+            delay = retry_delay_seconds(headers, attempt)
             print(
                 f"[planner] retrying after {delay}s "
                 f"with_validation_feedback={validation_feedback is not None}"
@@ -484,9 +491,7 @@ def builder(state, step, max_attempts=2):
                         f"{detail} ({location}). Return the complete corrected file."
                     ) from exc
 
-            destination = Path(path)
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(content, encoding="utf-8")
+            atomic_write_text(path, content, Path.cwd())
             print(
                 f"[builder] success attempt={attempt}/{max_attempts} "
                 f"finish_reason={finish_reason} max_tokens={max_tokens} "
@@ -507,15 +512,10 @@ def builder(state, step, max_attempts=2):
                 f"finish_reason={finish_reason} max_tokens={max_tokens} "
                 f"error={safe_response_excerpt(last_error, 900)}"
             )
-            retryable = True
-            if isinstance(exc, APIStatusError):
-                retryable = (
-                    status in (408, 409, 429)
-                    or (isinstance(status, int) and status >= 500)
-                )
-            if attempt >= max_attempts or not retryable:
+            headers = getattr(error_response, "headers", {}) if error_response is not None else {}
+            if attempt >= max_attempts or not retryable_provider_error(exc):
                 break
-            time.sleep(min(2 ** (attempt - 1), 4))
+            time.sleep(retry_delay_seconds(headers, attempt))
 
     raise RuntimeError(
         f"Builder failed after {attempt} attempt(s): "
@@ -694,6 +694,13 @@ def main():
     started = parse_time(state["started_at"])
     max_hours = float(state.get("max_total_hours", 12))
     steps_this_run = 0
+    try:
+        max_run_seconds = int(os.environ.get("MAX_RUN_SECONDS", "30000"))
+    except ValueError as exc:
+        raise ValueError("MAX_RUN_SECONDS must be an integer") from exc
+    if not 60 <= max_run_seconds <= 330 * 60:
+        raise ValueError("MAX_RUN_SECONDS must be between 60 and 19800")
+    run_deadline = time.monotonic() + max_run_seconds
 
     state["steps"] = order_steps(state["steps"])
     for step in state["steps"]:
@@ -708,6 +715,10 @@ def main():
             print(f"[dependency] waiting for prerequisites of step {step.get('id')}")
             continue
         if steps_this_run >= state.get("max_steps_per_run", 40):
+            break
+        if time.monotonic() >= run_deadline:
+            state.setdefault("history", []).append({"event": "run_wallclock_checkpoint", "steps_this_run": steps_this_run, "ts": now()})
+            save_state(state)
             break
         if (datetime.datetime.now(datetime.timezone.utc) - started).total_seconds() / 3600 > max_hours:
             state["status"] = "blocked"
@@ -727,7 +738,7 @@ def main():
                 state["blocked_reason"] = "max_total_steps exceeded"
                 save_state(state)
                 break
-            if steps_this_run >= state.get("max_steps_per_run", 40):
+            if steps_this_run >= state.get("max_steps_per_run", 40) or time.monotonic() >= run_deadline:
                 break
             step["attempts"] += 1
             state["total_steps_executed"] = state.get("total_steps_executed", 0) + 1
@@ -784,6 +795,15 @@ def main():
             break
         if state["status"] == "blocked":
             break
+
+    if state["status"] == "in_progress" and time.monotonic() >= run_deadline:
+        if not state.get("history") or state["history"][-1].get("event") != "run_wallclock_checkpoint":
+            state.setdefault("history", []).append({
+                "event": "run_wallclock_checkpoint",
+                "steps_this_run": steps_this_run,
+                "ts": now(),
+            })
+            save_state(state)
 
     if state["status"] == "in_progress" and all(s["done"] for s in state["steps"]):
         fails = []

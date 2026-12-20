@@ -89,6 +89,23 @@ class ContextManagementTests(unittest.TestCase):
         self.assertIn("src/models.py", paths)
         self.assertIn("src/contract.py", paths)
 
+    def test_dependency_cache_invalidates_when_dependency_content_changes(self):
+        state = self.base_state()
+        step = state["steps"][1]
+        step["depends_on"] = [1]
+        first = select_relevant_files(state, step, self.root)
+        first_dependency = next(item for item in first if item["path"] == "src/models.py")
+        self.assertIn("class User", first_dependency["content"])
+
+        (self.root / "src" / "models.py").write_text(
+            "class User:\\n    name = 'updated dependency contract'\\n",
+            encoding="utf-8",
+        )
+        second = select_relevant_files(state, step, self.root)
+        second_dependency = next(item for item in second if item["path"] == "src/models.py")
+        self.assertIn("updated dependency contract", second_dependency["content"])
+        self.assertNotEqual(first_dependency["content"], second_dependency["content"])
+
     def test_summary_is_rebuilt_without_recursive_growth_and_keeps_progress(self):
         state = self.base_state()
         summary1 = rolling_summary(state)
