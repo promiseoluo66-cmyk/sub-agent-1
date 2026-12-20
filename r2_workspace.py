@@ -28,7 +28,6 @@ SENSITIVE_NAMES = {
 SAFE_ENV_TEMPLATES = {".env.example", ".env.sample", ".env.template"}
 SENSITIVE_SUFFIXES = {".pem", ".key", ".p12", ".pfx"}
 EXCLUDED_PARTS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache"}
-EXCLUDED_NAMES = {".env", ".env.local", ".env.production", "credentials.json"}
 
 
 class WorkspaceError(RuntimeError):
@@ -96,6 +95,8 @@ class R2Workspace:
                 "R2 is not configured; set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, "
                 "R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME"
             )
+        if not re.fullmatch(r"[a-f0-9]{32}", account_id):
+            raise WorkspaceError("R2_ACCOUNT_ID must be a 32-character Cloudflare account ID")
         if client is None:
             try:
                 import boto3
@@ -108,7 +109,10 @@ class R2Workspace:
                 aws_secret_access_key=secret_key,
                 region_name="auto",
             )
-        instance = cls(client, bucket, project_id, root, prefix)
+        prefix_parts = prefix.strip("/").split("/")
+        if not prefix_parts or any(part in {"", ".", ".."} or not re.fullmatch(r"[A-Za-z0-9._-]+", part) for part in prefix_parts):
+            raise WorkspaceError("R2_PREFIX contains an unsafe path segment")
+        instance = cls(client, bucket, project_id, root, "/".join(prefix_parts))
         return instance
 
     def _get_manifest(self):
@@ -119,7 +123,10 @@ class R2Workspace:
                 return {"schema_version": SCHEMA_VERSION, "project_id": self.project_id, "files": {}}
             raise WorkspaceError(f"unable to read R2 workspace manifest: {type(exc).__name__}") from exc
         try:
-            document = json.loads(response["Body"].read().decode("utf-8"))
+            raw_manifest = response["Body"].read(5 * 1024 * 1024 + 1)
+            if len(raw_manifest) > 5 * 1024 * 1024:
+                raise WorkspaceError("R2 workspace manifest exceeds the 5 MiB limit")
+            document = json.loads(raw_manifest.decode("utf-8"))
         except (KeyError, UnicodeError, ValueError, AttributeError) as exc:
             raise WorkspaceError("R2 workspace manifest is unreadable JSON") from exc
         if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_VERSION:
@@ -147,6 +154,13 @@ class R2Workspace:
             validated[path] = {"key": expected_key, "sha256": digest, "size": size}
         if total > MAX_TOTAL_BYTES:
             raise WorkspaceError("R2 workspace manifest exceeds the total-size limit")
+        path_set = set(validated)
+        for path in path_set:
+            parent = PurePosixPath(path).parent
+            while str(parent) != ".":
+                if str(parent) in path_set:
+                    raise WorkspaceError("R2 workspace manifest contains file/directory path conflicts")
+                parent = parent.parent
         return {"schema_version": SCHEMA_VERSION, "project_id": self.project_id, "files": validated}
 
     def restore(self):
@@ -165,7 +179,7 @@ class R2Workspace:
                     raise WorkspaceError(f"workspace path contains a symlink: {relative}")
             try:
                 response = self.client.get_object(Bucket=self.bucket, Key=entry["key"])
-                body = response["Body"].read()
+                body = response["Body"].read(MAX_FILE_BYTES + 1)
             except Exception as exc:
                 raise WorkspaceError(f"unable to download workspace file {relative}: {type(exc).__name__}") from exc
             if len(body) != entry["size"] or hashlib.sha256(body).hexdigest() != entry["sha256"]:
@@ -227,6 +241,8 @@ class R2Workspace:
         previous = self.manifest.get("files", {})
         for relative, path in sorted(files.items()):
             body = path.read_bytes()
+            if len(body) > MAX_FILE_BYTES:
+                raise WorkspaceError(f"workspace file grew beyond the size limit: {relative}")
             digest = hashlib.sha256(body).hexdigest()
             old = previous.get(relative, {})
             object_key = f"{self.prefix_root}/objects/{digest}"
@@ -258,5 +274,24 @@ class R2Workspace:
             )
         except Exception as exc:
             raise WorkspaceError(f"unable to publish R2 workspace manifest: {type(exc).__name__}") from exc
+        old_keys = {item["key"] for item in previous.values() if isinstance(item, dict) and item.get("key")}
+        new_keys = {item["key"] for item in entries.values()}
+        obsolete = sorted(old_keys - new_keys)
+        cleanup_failures = 0
+        for offset in range(0, len(obsolete), 1000):
+            batch = obsolete[offset:offset + 1000]
+            try:
+                self.client.delete_objects(
+                    Bucket=self.bucket,
+                    Delete={"Objects": [{"Key": key} for key in batch], "Quiet": True},
+                )
+            except Exception:
+                # The manifest is already committed; stale immutable blobs are a
+                # storage-cleanup issue, not a failed workspace publication.
+                cleanup_failures += len(batch)
         self.manifest = document
-        return {"files": len(entries), "bytes": sum(item["size"] for item in entries.values())}
+        return {
+            "files": len(entries),
+            "bytes": sum(item["size"] for item in entries.values()),
+            "cleanup_failures": cleanup_failures,
+        }
