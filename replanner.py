@@ -92,9 +92,13 @@ def apply_replanned_plan(state, proposed_steps, trigger):
         if not isinstance(step, dict):
             continue
         item = dict(step)
-        if str(item.get("id")) in invalidated_ids:
+        step_id = str(item.get("id"))
+        if step_id == str(failed_id):
+            continue
+        if step_id in invalidated_ids:
             item.update({"done": False, "attempts": 0, "last_error": None})
             item.pop("completed_at", None)
+            preserved.append(item)
         elif item.get("done"):
             preserved.append(item)
 
