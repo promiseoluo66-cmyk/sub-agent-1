@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from worker_recovery import reconcile_blocked_state
+
 from task_state import (
     SCHEMA_VERSION,
     load_current_state,
@@ -113,6 +115,96 @@ class PartitionedTaskStateTests(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 load_partitioned_state("versioned", root)
+
+
+    def test_unversioned_partition_document_is_migrated_and_persisted(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = {"task_id": "migration-task", "steps": []}
+            save_partitioned_state(state, root)
+            meta_path = Path(root, "state", "migration-task", "meta.json")
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            meta.pop("schema_version")
+            meta_path.write_text(json.dumps(meta), encoding="utf-8")
+
+            restored = load_partitioned_state("migration-task", root)
+
+            self.assertEqual(restored["task_id"], "migration-task")
+            migrated = json.loads(meta_path.read_text(encoding="utf-8"))
+            self.assertEqual(migrated["schema_version"], SCHEMA_VERSION)
+
+    def test_partitioned_blocked_recovery_preserves_verified_completed_steps(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = {
+                "task_id": "recover-partitioned",
+                "status": "blocked",
+                "blocked_reason": "interrupted after first deliverable",
+                "steps": [
+                    {"id": 1, "title": "Completed", "target_file": "src/one.py",
+                     "verify": "verify-one", "attempts": 1, "done": True},
+                    {"id": 2, "title": "Incomplete", "target_file": "src/two.py",
+                     "verify": "verify-two", "attempts": 2, "done": False,
+                     "last_error": "previous failure"},
+                ],
+                "history": [{"event": "step_completed", "step_id": 1,
+                             "event_id": "completed-step-1"}],
+            }
+            save_partitioned_state(state, root)
+            restored = load_current_state(root)
+
+            verified = reconcile_blocked_state(
+                restored,
+                lambda command: (0, "verified") if command == "verify-one"
+                else (1, "verification still fails"),
+                file_exists=lambda path: True,
+            )
+            self.assertEqual(verified, [1])
+            self.assertEqual(restored["status"], "in_progress")
+            self.assertTrue(restored["steps"][0]["done"])
+            self.assertFalse(restored["steps"][1]["done"])
+            self.assertEqual(restored["steps"][1]["attempts"], 0)
+
+            save_partitioned_state(restored, root)
+            resumed = load_current_state(root)
+            self.assertTrue(resumed["steps"][0]["done"])
+            self.assertFalse(resumed["steps"][1]["done"])
+            self.assertEqual(resumed["status"], "in_progress")
+            self.assertEqual(
+                sum(event.get("event") == "step_completed" for event in resumed["history"]),
+                1,
+            )
+
+    def test_interrupted_execution_state_and_budget_survive_reload(self):
+        with tempfile.TemporaryDirectory() as root:
+            interrupted = {
+                "task_id": "interrupted-task",
+                "status": "in_progress",
+                "max_llm_calls": 12,
+                "llm_calls_used": 4,
+                "token_budget": 50000,
+                "reserved_tokens": 900,
+                "usage_unavailable": True,
+                "token_usage": {"input": 1200, "output": 800},
+                "steps": [
+                    {"id": 1, "title": "Finished", "target_file": "src/finished.py",
+                     "verify": "true", "attempts": 1, "done": True},
+                    {"id": 2, "title": "Interrupted", "target_file": "src/pending.py",
+                     "verify": "true", "attempts": 1, "done": False,
+                     "status": "running", "last_error": None},
+                ],
+                "history": [{"event": "llm_call_reserved", "event_id": "call-4"}],
+            }
+            save_partitioned_state(interrupted, root)
+
+            resumed = load_current_state(root)
+
+            self.assertEqual(resumed["llm_calls_used"], 4)
+            self.assertEqual(resumed["reserved_tokens"], 900)
+            self.assertEqual(resumed["token_usage"], {"input": 1200, "output": 800})
+            self.assertTrue(resumed["usage_unavailable"])
+            self.assertTrue(resumed["steps"][0]["done"])
+            self.assertFalse(resumed["steps"][1]["done"])
+            self.assertEqual(resumed["steps"][1]["attempts"], 1)
+            self.assertEqual(resumed["steps"][1]["status"], "running")
 
 
 if __name__ == "__main__":
