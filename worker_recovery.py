@@ -32,7 +32,7 @@ def reconcile_blocked_state(state, verify_command, file_exists=None, root="."):
             raise ValueError("persisted step is missing target_file")
         try:
             normalized_target = validate_relative_target(target, root)
-            if normalized_target.startswith(".git/") or is_sensitive_project_path(normalized_target):
+            if normalized_target == ".git" or normalized_target.startswith(".git/") or is_sensitive_project_path(normalized_target):
                 raise ValueError("persisted step targets a reserved or sensitive project file")
         except ValueError as exc:
             raise ValueError("persisted step contains an unsafe target_file") from exc
