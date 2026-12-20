@@ -173,10 +173,12 @@ class R2Workspace:
         total = 0
         for current, dirs, names in os.walk(self.root, followlinks=False):
             base = Path(current)
-            dirs[:] = sorted(
-                name for name in dirs
-                if name not in EXCLUDED_PARTS and not (base / name).is_symlink()
-            )
+            symlink_dirs = [name for name in dirs if (base / name).is_symlink()]
+            if symlink_dirs:
+                raise WorkspaceError(
+                    "workspace contains symlink directories: " + ", ".join(sorted(symlink_dirs))
+                )
+            dirs[:] = sorted(name for name in dirs if name not in EXCLUDED_PARTS)
             for name in sorted(names):
                 path = base / name
                 relative = path.relative_to(self.root).as_posix()
