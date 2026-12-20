@@ -83,6 +83,15 @@ class CoherenceCheckerTests(unittest.TestCase):
         ]), self.root)
         self.assertIn("BROKEN_SCHEMA_REFERENCE", {x["code"] for x in report["findings"]})
 
+    def test_valid_relative_schema_reference_with_dot_slash_passes(self):
+        self.write("schemas/base.json", json.dumps({"definitions": {"User": {"type": "object"}}}))
+        self.write("schemas/entry.json", json.dumps({"$ref": "./base.json#/definitions/User"}))
+        report = check_coherence(self.state([
+            {"id": 1, "target_file": "schemas/base.json", "done": True},
+            {"id": 2, "target_file": "schemas/entry.json", "done": True},
+        ]), self.root)
+        self.assertTrue(report["passed"], report)
+
     def test_invalid_json_and_incomplete_markers_are_reported(self):
         self.write("src/config.json", "{invalid")
         self.write("src/app.py", "# TODO: finish this\nraise NotImplementedError()\n")
