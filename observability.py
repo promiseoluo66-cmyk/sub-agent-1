@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-SENSITIVE_KEY = re.compile(r"(api[_-]?key|authorization|access[_-]?token|refresh[_-]?token|token|secret|password|credential|(?:github|gh)[_-]?pat)", re.I)
+SENSITIVE_KEY = re.compile(r"(?:.*[_-])?(?:api[_-]?key|authorization|access[_-]?token|refresh[_-]?token|token|secret|password|credential|(?:github|gh)[_-]?pat)", re.I)
 SECRET_VALUE = re.compile(r"(?i)(bearer\s+|(?:api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*)[^\s,;]+")
 
 
@@ -17,7 +17,7 @@ def utc_now():
 
 def redact(value):
     if isinstance(value, dict):
-        return {str(k): ("[REDACTED]" if SENSITIVE_KEY.search(str(k)) else redact(v))
+        return {str(k): ("[REDACTED]" if SENSITIVE_KEY.fullmatch(str(k)) else redact(v))
                 for k, v in value.items()}
     if isinstance(value, list):
         return [redact(item) for item in value]
