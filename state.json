@@ -26,7 +26,7 @@
       "title": "Write multi_run_acceptance/test_task_store.py unit tests covering add, list, complete, invalid input, malformed JSON, and persistence",
       "target_file": "multi_run_acceptance/test_task_store.py",
       "verify": "python3 -m py_compile multi_run_acceptance/test_task_store.py && python3 -m unittest discover -s multi_run_acceptance -p test_task_store.py",
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": null
     },
@@ -55,10 +55,10 @@
   "max_total_hours": 12,
   "max_steps_per_run": 2,
   "max_total_steps": 120,
-  "total_steps_executed": 2,
+  "total_steps_executed": 3,
   "token_budget": 3000000,
   "started_at": "2026-12-20T07:27:12.626629Z",
-  "last_updated": "2026-12-20T07:29:46.918451Z",
+  "last_updated": "2026-12-20T07:30:12.593576Z",
   "blocked_reason": null,
   "history": [
     {
