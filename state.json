@@ -58,11 +58,11 @@
   "total_steps_executed": 1,
   "token_budget": 3000000,
   "started_at": "2026-12-20T07:27:12.626629Z",
-  "last_updated": "2026-12-20T07:27:55.464891Z",
+  "last_updated": "2026-12-20T07:28:32.722616Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
-    "input": 2527,
-    "output": 5478
+    "input": 3614,
+    "output": 11941
   }
 }
