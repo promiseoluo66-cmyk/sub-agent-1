@@ -147,8 +147,8 @@ def select_relevant_files(state, step, root=".", limits=None):
             reason = "imported module"
         overlap = len(target_terms & _terms(path))
         score += overlap * 12
-        if candidate.parent == target_parent:
-            score += 70
+        if candidate.parent == target_parent and overlap:
+            score += 35
         if candidate.name.lower() in PINNED_NAMES:
             score += 35
         if score:
