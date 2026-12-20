@@ -11,7 +11,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 # Allow running this file directly (python3 final_e2e_acceptance/cli.py ...)
 # as well as importing it as a module.
@@ -20,24 +20,18 @@ if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
 
 try:  # pragma: no cover - import style depends on how the module is loaded
-    from task_store import TaskStore, TaskStoreError, ValidationError
-    from task_store import MalformedStoreError
-    from task_store import TaskNotFoundError
-    from task_store import DuplicateTaskError
-    from task_store import InvalidTaskIdError
-    from task_store import InvalidTitleError
-    from task_store import InvalidStatusError
-    from task_store import CorruptStoreError
-    from task_store import StorageError
-    from task_store import Task
-    from task_store import STATUS_PENDING, STATUS_DONE
-    from task_store import DEFAULT_STORE_PATH
+    from task_store import TaskStore, TaskStoreError, Task
+    from task_store import STATUS_PENDING, STATUS_DONE, DEFAULT_STORE_PATH
+    from task_store import format_task_line
     from task_store import validate_title, validate_task_id
     from task_store import normalize_status
-    from task_store import format_task_line
     from task_store import load_tasks, save_tasks
     from task_store import add_task, list_tasks, complete_task
-    from task_store import TaskStore as _TaskStoreAlias
+    from task_store import ValidationError, MalformedStoreError
+    from task_store import TaskNotFoundError, DuplicateTaskError
+    from task_store import InvalidTaskIdError, InvalidTitleError
+    from task_store import InvalidStatusError, CorruptStoreError
+    from task_store import StorageError
     from task_store import TaskStoreError as _TaskStoreErrorAlias
     from task_store import ValidationError as _ValidationErrorAlias
     from task_store import MalformedStoreError as _MalformedStoreErrorAlias
@@ -62,23 +56,18 @@ try:  # pragma: no cover - import style depends on how the module is loaded
     from task_store import list_tasks as _list_tasks_alias
     from task_store import complete_task as _complete_task_alias
 except ImportError:  # pragma: no cover
-    from .task_store import TaskStore, TaskStoreError, ValidationError
-    from .task_store import MalformedStoreError
-    from .task_store import TaskNotFoundError
-    from .task_store import DuplicateTaskError
-    from .task_store import InvalidTaskIdError
-    from .task_store import InvalidTitleError
-    from .task_store import InvalidStatusError
-    from .task_store import CorruptStoreError
-    from .task_store import StorageError
-    from .task_store import Task
-    from .task_store import STATUS_PENDING, STATUS_DONE
-    from .task_store import DEFAULT_STORE_PATH
+    from .task_store import TaskStore, TaskStoreError, Task
+    from .task_store import STATUS_PENDING, STATUS_DONE, DEFAULT_STORE_PATH
+    from .task_store import format_task_line
     from .task_store import validate_title, validate_task_id
     from .task_store import normalize_status
-    from .task_store import format_task_line
     from .task_store import load_tasks, save_tasks
     from .task_store import add_task, list_tasks, complete_task
+    from .task_store import ValidationError, MalformedStoreError
+    from .task_store import TaskNotFoundError, DuplicateTaskError
+    from .task_store import InvalidTaskIdError, InvalidTitleError
+    from .task_store import InvalidStatusError, CorruptStoreError
+    from .task_store import StorageError
 
 
 PROG_NAME = "task-cli"
@@ -140,7 +129,7 @@ def _emit_json(payload: object) -> None:
     print(json.dumps(payload, indent=2, sort_keys=True))
 
 
-def _task_to_dict(task: Task) -> dict:
+def _task_to_dict(task: Any) -> Dict[str, Any]:
     if hasattr(task, "to_dict"):
         return task.to_dict()
     return {
@@ -150,9 +139,29 @@ def _task_to_dict(task: Task) -> dict:
     }
 
 
+def _add(store: TaskStore, title: str, task_id: Optional[str]) -> Any:
+    """Add a task, tolerating either keyword or positional task_id APIs."""
+    try:
+        return store.add_task(title, task_id=task_id)
+    except TypeError:
+        return store.add_task(title, task_id)
+
+
+def _list(store: TaskStore, status: Optional[str]) -> List[Any]:
+    """List tasks, tolerating either keyword or positional status APIs."""
+    try:
+        return store.list_tasks(status=status)
+    except TypeError:
+        return store.list_tasks(status)
+
+
+def _complete(store: TaskStore, task_id: str) -> Any:
+    return store.complete_task(task_id)
+
+
 def cmd_add(args: argparse.Namespace) -> int:
     store = _open_store(args.store)
-    task = store.add_task(args.title, task_id=args.task_id)
+    task = _add(store, args.title, args.task_id)
     if args.as_json:
         _emit_json({"added": _task_to_dict(task)})
     else:
@@ -163,7 +172,7 @@ def cmd_add(args: argparse.Namespace) -> int:
 def cmd_list(args: argparse.Namespace) -> int:
     store = _open_store(args.store)
     status = None if args.status == "all" else args.status
-    tasks = store.list_tasks(status=status)
+    tasks = _list(store, status)
     if args.as_json:
         _emit_json({"tasks": [_task_to_dict(t) for t in tasks]})
     else:
@@ -177,7 +186,7 @@ def cmd_list(args: argparse.Namespace) -> int:
 
 def cmd_complete(args: argparse.Namespace) -> int:
     store = _open_store(args.store)
-    task = store.complete_task(args.task_id)
+    task = _complete(store, args.task_id)
     if args.as_json:
         _emit_json({"completed": _task_to_dict(task)})
     else:
