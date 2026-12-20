@@ -46,7 +46,7 @@ def artifact_root(task_id):
 def _append_jsonl(path, document):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as stream:
-        stream.write(json.dumps(redact(document), sort_keys=True, ensure_ascii=False) + "\\n")
+        stream.write(json.dumps(redact(document), sort_keys=True, ensure_ascii=False) + "\n")
         stream.flush()
         os.fsync(stream.fileno())
 
@@ -103,7 +103,7 @@ def _write_json(path, value):
     temporary = path.with_suffix(path.suffix + ".tmp")
     with temporary.open("w", encoding="utf-8") as stream:
         json.dump(redact(value), stream, ensure_ascii=False, sort_keys=True, indent=2)
-        stream.write("\\n")
+        stream.write("\n")
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(temporary, path)
@@ -148,7 +148,7 @@ def write_task_artifacts(state, report_payload, repo_root="."):
     else:
         history_items = [redact(item) for item in state.get("history", [])]
     history_output.write_text(
-        "".join(json.dumps(item, sort_keys=True, ensure_ascii=False) + "\\n" for item in history_items),
+        "".join(json.dumps(item, sort_keys=True, ensure_ascii=False) + "\n" for item in history_items),
         encoding="utf-8",
     )
     emit_event("artifact_bundle_created", task_id, files=sorted(p.name for p in root.iterdir()))
