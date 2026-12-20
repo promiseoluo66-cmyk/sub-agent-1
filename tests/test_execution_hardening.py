@@ -63,7 +63,7 @@ class ExecutionHardeningTests(unittest.TestCase):
         os.environ["R2_ACCESS_KEY_ID"] = "r2-access-must-not-leak"
         os.environ["R2_SECRET_ACCESS_KEY"] = "r2-secret-must-not-leak"
         try:
-            command = sys.executable + " -c 'import os; print(os.getenv(\\"R2_ACCESS_KEY_ID\\", \\"missing\\")); print(os.getenv(\\"R2_SECRET_ACCESS_KEY\\", \\"missing\\"))'"
+            command = sys.executable + " -c 'import os; print(os.getenv(\"R2_ACCESS_KEY_ID\", \"missing\")); print(os.getenv(\"R2_SECRET_ACCESS_KEY\", \"missing\"))'"
             code, output = run_isolated_command(command, 5)
             self.assertEqual(code, 0)
             self.assertEqual(output.strip().splitlines(), ["missing", "missing"])
