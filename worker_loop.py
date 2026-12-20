@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 import os, json, subprocess, shutil, uuid, datetime, sys, re, time
 from pathlib import Path, PurePosixPath
-from openai import OpenAI, APIStatusError
+from openai import OpenAI
 from worker_recovery import reconcile_blocked_state
 from worker_safety import atomic_write_json, atomic_write_text, validate_relative_target
+from execution_hardening import retry_delay_seconds, retryable_provider_error, run_isolated_command
 from worker_reporting import build_report_payload
 from task_state import load_current_state, save_partitioned_state
 from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
@@ -25,7 +26,7 @@ TASK_ID = os.environ.get("TASK_ID", "").strip()
 EVENT = os.environ.get("EVENT", "manual")
 STATE_PATH = "state.json"
 
-client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL)
+client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, max_retries=0, timeout=120.0)
 
 PLANNER_SYSTEM = """You are the Planner for a repository worker. Return a plan of 1-20 implementation steps.
 Every step must create or update one ordinary deliverable file and include a shell verify command that exits 0 only when that file is correct. When useful, include optional context_files (relative paths to existing interfaces/contracts) and depends_on (prior step IDs) so the worker can retrieve exact dependencies.
@@ -251,9 +252,7 @@ def call_llm(system, user, max_tokens):
     return r.choices[0].message.content, r.usage
 
 def run_cmd(cmd, timeout=300):
-    """Run a verification command with a hard, configurable upper timeout."""
-    if not isinstance(cmd, str) or not cmd.strip():
-        raise ValueError("verification command must be a non-empty string")
+    """Run one bounded verification command without a shell or inherited secrets."""
     try:
         ceiling = int(os.environ.get("MAX_VERIFY_TIMEOUT_SECONDS", "300"))
     except ValueError as exc:
@@ -261,20 +260,9 @@ def run_cmd(cmd, timeout=300):
     if not 1 <= ceiling <= 1800:
         raise ValueError("MAX_VERIFY_TIMEOUT_SECONDS must be between 1 and 1800")
     bounded_timeout = min(max(1, int(timeout)), ceiling)
-    if shutil.which("rtk") and not cmd.startswith("rtk "):
+    if shutil.which("rtk") and not cmd.lstrip().startswith("rtk "):
         cmd = "rtk " + cmd
-    try:
-        p = subprocess.run(cmd, shell=True, capture_output=True, text=True,
-                           timeout=bounded_timeout, check=False)
-    except subprocess.TimeoutExpired as exc:
-        stdout = exc.stdout or ""
-        stderr = exc.stderr or ""
-        if isinstance(stdout, bytes):
-            stdout = stdout.decode("utf-8", errors="replace")
-        if isinstance(stderr, bytes):
-            stderr = stderr.decode("utf-8", errors="replace")
-        return 124, (stdout + stderr + f"\\nverification timed out after {bounded_timeout}s")[-5000:]
-    return p.returncode, (p.stdout or "") + (p.stderr or "")
+    return run_isolated_command(cmd, bounded_timeout, cwd=Path.cwd())
 
 def repo_map():
     path = "repo_map.md"
@@ -399,12 +387,11 @@ def planner(state, max_attempts=2):
                 f"response_body={excerpt!r}"
             )
 
-            retryable = True
-            if isinstance(exc, APIStatusError):
-                retryable = status in (408, 409, 429) or (isinstance(status, int) and status >= 500)
+            headers = getattr(error_response, "headers", {}) if error_response is not None else {}
+            retryable = retryable_provider_error(exc)
             if attempt >= max_attempts or not retryable:
                 break
-            delay = min(2 ** (attempt - 1), 4)
+            delay = retry_delay_seconds(headers, attempt)
             print(
                 f"[planner] retrying after {delay}s "
                 f"with_validation_feedback={validation_feedback is not None}"
@@ -525,15 +512,10 @@ def builder(state, step, max_attempts=2):
                 f"finish_reason={finish_reason} max_tokens={max_tokens} "
                 f"error={safe_response_excerpt(last_error, 900)}"
             )
-            retryable = True
-            if isinstance(exc, APIStatusError):
-                retryable = (
-                    status in (408, 409, 429)
-                    or (isinstance(status, int) and status >= 500)
-                )
-            if attempt >= max_attempts or not retryable:
+            headers = getattr(error_response, "headers", {}) if error_response is not None else {}
+            if attempt >= max_attempts or not retryable_provider_error(exc):
                 break
-            time.sleep(min(2 ** (attempt - 1), 4))
+            time.sleep(retry_delay_seconds(headers, attempt))
 
     raise RuntimeError(
         f"Builder failed after {attempt} attempt(s): "
