@@ -1,7 +1,7 @@
 {
   "task_id": "bbdeaadd-da27-4cff-a377-d3bdbbe320e4",
   "goal": "STAGE 1 RETRY \u2014 FIVE-STEP MULTI-RUN ACCEPTANCE  Build a self-contained Python task-list CLI inside \"multi_run_acceptance/\".  Create exactly five implementation steps, in this order:  1. \"multi_run_acceptance/task_store.py\" \u2014 JSON storage, validation, add/list/complete operations. 2. \"multi_run_acceptance/cli.py\" \u2014 command-line interface. 3. \"multi_run_acceptance/test_task_store.py\" \u2014 storage unit tests. 4. \"multi_run_acceptance/test_cli.py\" \u2014 CLI tests. 5. \"multi_run_acceptance/README.md\" \u2014 setup and usage documentation.  Requirements:  - Use exactly five steps. - Keep each step's changes within its assigned target file. - Do not modify unrelated project files. - Give every step a meaningful verification command. - The worker is limited to two steps per run. - Commit state and completed work after every run. - Automatically continue when the two-step limit is reached. - On continuation, reload persisted state and skip completed steps. - Never repeat completed steps unnecessarily. - Final verification: compile all Python files and run the complete test suite. - Test adding, listing, completing, invalid input, malformed JSON, and persistence. - Do not report success unless all five steps are complete and all verification passes. - Send the final report to Main-Boss Issue #1 with task ID, completed step count, verification results, and final commit SHA.",
-  "status": "blocked",
+  "status": "in_progress",
   "steps": [
     {
       "id": 1,
@@ -27,8 +27,8 @@
       "target_file": "multi_run_acceptance/test_task_store.py",
       "verify": "python3 -m py_compile multi_run_acceptance/test_task_store.py && python3 -m unittest discover -s multi_run_acceptance -p test_task_store.py",
       "attempts": 2,
-      "done": false,
-      "last_error": "all last):\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/multi_run_acceptance/test_task_store.py\", line 18, in setUp\n    self.store = task_store.TaskStore(self.store_path)\n                 ^^^^^^^^^^^^^^^^^^^^\nAttributeError: module 'task_store' has no attribute 'TaskStore'\n\n======================================================================\nERROR: test_persistence_across_instances (test_task_store.TaskStoreTestCase.test_persistence_across_instances)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/multi_run_acceptance/test_task_store.py\", line 18, in setUp\n    self.store = task_store.TaskStore(self.store_path)\n                 ^^^^^^^^^^^^^^^^^^^^\nAttributeError: module 'task_store' has no attribute 'TaskStore'\n\n======================================================================\nERROR: test_store_file_is_valid_json (test_task_store.TaskStoreTestCase.test_store_file_is_valid_json)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/multi_run_acceptance/test_task_store.py\", line 18, in setUp\n    self.store = task_store.TaskStore(self.store_path)\n                 ^^^^^^^^^^^^^^^^^^^^\nAttributeError: module 'task_store' has no attribute 'TaskStore'\n\n----------------------------------------------------------------------\nRan 20 tests in 0.004s\n\nFAILED (errors=20)\n"
+      "done": true,
+      "last_error": null
     },
     {
       "id": 4,
@@ -36,7 +36,7 @@
       "target_file": "multi_run_acceptance/test_cli.py",
       "verify": "python3 -m py_compile multi_run_acceptance/test_cli.py && python3 -m unittest discover -s multi_run_acceptance -p test_cli.py",
       "attempts": 0,
-      "done": false,
+      "done": true,
       "last_error": null
     },
     {
@@ -46,7 +46,7 @@
       "verify": "test -s multi_run_acceptance/README.md && grep -q 'Usage' multi_run_acceptance/README.md && grep -q 'task_store.py' multi_run_acceptance/README.md && python3 -m py_compile multi_run_acceptance/task_store.py multi_run_acceptance/cli.py multi_run_acceptance/test_task_store.py multi_run_acceptance/test_cli.py && python3 -m unittest discover -s multi_run_acceptance -p 'test_*.py'",
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery"
     }
   ],
   "max_step_retries": 2,
@@ -58,8 +58,8 @@
   "total_steps_executed": 4,
   "token_budget": 3000000,
   "started_at": "2026-12-20T07:27:12.626629Z",
-  "last_updated": "2026-12-20T07:30:35.149480Z",
-  "blocked_reason": "step 3 failed: all last):\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/multi_run_acceptance/test_task_store.py\", line 18, in setUp\n    self.store = task_store.TaskStore(self.store_path)\n                 ^^^^^^^",
+  "last_updated": "2026-12-20T08:59:42.163863Z",
+  "blocked_reason": null,
   "history": [
     {
       "step": 1,
@@ -70,6 +70,15 @@
       "step": 2,
       "event": "done",
       "ts": "2026-12-20T07:29:45.998033Z"
+    },
+    {
+      "event": "blocked_task_reconciled",
+      "verified_steps": [
+        1,
+        2,
+        3,
+        4
+      ]
     }
   ],
   "token_usage": {
