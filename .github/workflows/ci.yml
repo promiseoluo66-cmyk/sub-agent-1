@@ -16,6 +16,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile worker runtime
-        run: python -m py_compile worker_loop.py execution_hardening.py worker_recovery.py dependency_recovery.py worker_safety.py task_state.py task_budgets.py worker_reporting.py observability.py context_manager.py coherence_checker.py replanner.py verification_harness.py
+        run: python -m py_compile worker_loop.py execution_hardening.py worker_recovery.py dependency_recovery.py worker_safety.py task_state.py task_budgets.py worker_reporting.py observability.py r2_workspace.py context_manager.py coherence_checker.py replanner.py verification_harness.py
       - name: Run safety and recovery tests
         run: python -m unittest discover -s tests -v
