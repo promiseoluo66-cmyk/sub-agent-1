@@ -1,5 +1,7 @@
 """Deterministic, bounded context selection for multi-run worker tasks."""
 
+import copy
+import hashlib
 import json
 import os
 import re
@@ -102,7 +104,7 @@ def _read_bounded(path, limit, root="."):
         return None
 
 
-def select_relevant_files(state, step, root=".", limits=None):
+def _select_relevant_files_uncached(state, step, root=".", limits=None):
     """Select target, declared dependencies, imported modules, and nearby manifests."""
     limits = limits or _limits(state)
     inventory = repository_inventory(root, limits["max_inventory_files"])
@@ -179,6 +181,57 @@ def select_relevant_files(state, step, root=".", limits=None):
         remaining -= len(body)
     return result
 
+
+
+_CONTEXT_SELECTION_CACHE = {}
+
+
+def select_relevant_files(state, step, root=".", limits=None):
+    """Cache selected context by plan/dependency identity and repository file versions."""
+    limits = limits or _limits(state)
+    root_path = Path(root).resolve()
+    inventory = repository_inventory(root_path, limits["max_inventory_files"])
+    signatures = []
+    for relative in inventory:
+        path = root_path / relative
+        try:
+            stat = path.stat()
+            signatures.append((relative, stat.st_mtime_ns, stat.st_size))
+        except OSError:
+            signatures.append((relative, None, None))
+    dependencies = step.get("depends_on", [])
+    if not isinstance(dependencies, list):
+        dependencies = []
+    completed = {
+        str(item.get("id")): item.get("target_file")
+        for item in state.get("steps", []) if item.get("done")
+    }
+    dependency_identity = [
+        (str(identifier), completed.get(str(identifier)))
+        for identifier in dependencies
+    ]
+    key_data = {
+        "root": str(root_path),
+        "target": step.get("target_file"),
+        "step_id": str(step.get("id")),
+        "plan_version": state.get("plan_version", 1),
+        "dependencies": dependency_identity,
+        "context_files": step.get("context_files", []),
+        "goal": state.get("goal", ""),
+        "limits": limits,
+        "inventory": signatures,
+    }
+    key = hashlib.sha256(
+        json.dumps(key_data, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+    cached = _CONTEXT_SELECTION_CACHE.get(key)
+    if cached is not None:
+        return copy.deepcopy(cached)
+    result = _select_relevant_files_uncached(state, step, root_path, limits)
+    if len(_CONTEXT_SELECTION_CACHE) >= 128:
+        _CONTEXT_SELECTION_CACHE.pop(next(iter(_CONTEXT_SELECTION_CACHE)))
+    _CONTEXT_SELECTION_CACHE[key] = copy.deepcopy(result)
+    return result
 
 def rolling_summary(state, max_chars=6000):
     """Build a deterministic compact summary from current persisted project state."""
