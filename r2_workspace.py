@@ -21,6 +21,12 @@ SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 MAX_FILE_BYTES = 25 * 1024 * 1024
 MAX_TOTAL_BYTES = 250 * 1024 * 1024
 MAX_FILES = 10000
+SENSITIVE_NAMES = {
+    ".env", ".env.local", ".env.production", ".envrc", ".npmrc", ".pypirc",
+    ".netrc", "credentials.json", "secrets.json", "id_rsa", "id_ed25519",
+}
+SAFE_ENV_TEMPLATES = {".env.example", ".env.sample", ".env.template"}
+SENSITIVE_SUFFIXES = {".pem", ".key", ".p12", ".pfx"}
 EXCLUDED_PARTS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache"}
 EXCLUDED_NAMES = {".env", ".env.local", ".env.production", "credentials.json"}
 
@@ -35,6 +41,15 @@ def _safe_project_id(value):
     return value
 
 
+def is_sensitive_project_path(value):
+    name = PurePosixPath(str(value)).name.lower()
+    if name in SENSITIVE_NAMES:
+        return True
+    if name.startswith(".env.") and name not in SAFE_ENV_TEMPLATES:
+        return True
+    return PurePosixPath(name).suffix in SENSITIVE_SUFFIXES
+
+
 def _safe_relative_path(value):
     if not isinstance(value, str) or not value or "\x00" in value or "\\" in value:
         raise WorkspaceError("workspace manifest contains an invalid file path")
@@ -43,8 +58,8 @@ def _safe_relative_path(value):
         raise WorkspaceError("workspace manifest contains an unsafe file path")
     if re.match(r"^[A-Za-z]:", value):
         raise WorkspaceError("workspace manifest contains a drive-qualified path")
-    if any(part in EXCLUDED_PARTS for part in pure.parts) or pure.name in EXCLUDED_NAMES:
-        raise WorkspaceError("workspace manifest contains a protected file path")
+    if any(part in EXCLUDED_PARTS for part in pure.parts) or is_sensitive_project_path(value):
+        raise WorkspaceError("workspace manifest contains a protected or sensitive file path")
     return pure.as_posix()
 
 
@@ -182,8 +197,8 @@ class R2Workspace:
             for name in sorted(names):
                 path = base / name
                 relative = path.relative_to(self.root).as_posix()
-                if name in EXCLUDED_NAMES or (name.startswith(".env.") and name not in {".env.example", ".env.sample", ".env.template"}):
-                    continue
+                if is_sensitive_project_path(relative):
+                    raise WorkspaceError(f"workspace contains a protected or sensitive file: {relative}")
                 if path.is_symlink() or not path.is_file():
                     raise WorkspaceError(f"workspace contains a non-regular file: {relative}")
                 relative = _safe_relative_path(relative)
