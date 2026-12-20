@@ -26,6 +26,11 @@ class FakeS3:
         self.objects[(Bucket, Key)] = Body if isinstance(Body, bytes) else Body.read()
         return {"ETag": '"fake"'}
 
+    def delete_objects(self, Bucket, Delete):
+        for item in Delete.get("Objects", []):
+            self.objects.pop((Bucket, item["Key"]), None)
+        return {"Deleted": Delete.get("Objects", [])}
+
 
 class R2WorkspaceTests(unittest.TestCase):
     def make_workspace(self, client, root, project_id="project-123"):
@@ -147,6 +152,34 @@ class R2WorkspaceTests(unittest.TestCase):
             (root / "unexpected.txt").write_text("existing", encoding="utf-8")
             with self.assertRaisesRegex(WorkspaceError, "empty"):
                 self.make_workspace(client, root).restore()
+
+    def test_rejects_symlink_directories(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
+            root.mkdir()
+            outside = Path(temporary) / "outside"
+            outside.mkdir()
+            (outside / "secret.txt").write_text("private", encoding="utf-8")
+            (root / "linked").symlink_to(outside, target_is_directory=True)
+            with self.assertRaisesRegex(WorkspaceError, "symlink directories"):
+                self.make_workspace(client, root).publish()
+
+    def test_manifest_rejects_file_directory_path_conflicts(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = self.make_workspace(client, Path(temporary) / "workspace")
+            digest = hashlib.sha256(b"x").hexdigest()
+            object_key = f"{workspace.prefix_root}/objects/{digest}"
+            entry = {"key": object_key, "sha256": digest, "size": 1}
+            manifest = {
+                "schema_version": 1,
+                "project_id": "project-123",
+                "files": {"app": entry, "app/main.py": entry},
+            }
+            client.objects[("test-bucket", workspace.manifest_key)] = json.dumps(manifest).encode("utf-8")
+            with self.assertRaisesRegex(WorkspaceError, "path conflicts"):
+                workspace.restore()
 
     def test_rejects_unsafe_project_ids(self):
         with tempfile.TemporaryDirectory() as temporary:
