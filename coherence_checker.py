@@ -135,7 +135,7 @@ def _check_python(path, content, root, known_paths, findings):
                 ))
 
 
-def _check_javascript(path, content, known_paths, findings):
+def _check_javascript(path, content, root, known_paths, findings):
     patterns = [
         re.compile(r"""(?m)^\s*import\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]"""),
         re.compile(r"""(?m)^\s*export\s+[^'"]*?\s+from\s+['"]([^'"]+)['"]"""),
@@ -159,6 +159,43 @@ def _check_javascript(path, content, known_paths, findings):
                 findings.append(_finding(
                     "BROKEN_JAVASCRIPT_IMPORT", "error", path,
                     f"Relative module '{specifier}' could not be resolved.",
+                ))
+
+    named_import = re.compile(r"""import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]""")
+    for match in named_import.finditer(content):
+        names, specifier = match.group(1), match.group(2)
+        if not specifier.startswith("."):
+            continue
+        base = PurePosixPath(path).parent.joinpath(specifier)
+        candidates = [
+            base.as_posix(), base.with_suffix(".js").as_posix(),
+            base.with_suffix(".mjs").as_posix(), base.with_suffix(".cjs").as_posix(),
+            (base / "index.js").as_posix(), (base / "index.mjs").as_posix(),
+            (base / "index.cjs").as_posix(),
+        ]
+        target = next((item for item in candidates if item in known_paths), None)
+        if target is None:
+            continue
+        try:
+            target_content = (Path(root) / target).read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        exports = set(re.findall(
+            r"""\bexport\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|var|interface|type|enum)\s+([A-Za-z_$][\w$]*)""",
+            target_content,
+        ))
+        for group in re.findall(r"""\bexport\s*\{([^}]+)\}""", target_content):
+            for item in group.split(","):
+                exported = re.split(r"\s+as\s+", item.strip())[-1].strip()
+                if exported:
+                    exports.add(exported)
+        for item in names.split(","):
+            imported = re.split(r"\s+as\s+", item.strip())[0].strip()
+            if imported and imported != "type" and imported not in exports:
+                findings.append(_finding(
+                    "MISSING_EXPORTED_SYMBOL", "error", path,
+                    f"'{imported}' is imported from '{specifier}' but is not exported.",
+                    [target],
                 ))
 
 
@@ -268,6 +305,36 @@ def check_coherence(state, root="."):
                                              f"Dependency step '{dep_id}' is not complete.",
                                              [str(dep.get("target_file", ""))]))
 
+    # Detect dependency cycles independently of declaration order.
+    graph = {
+        str(step.get("id")): [str(item) for item in step.get("depends_on", [])]
+        for step in steps if isinstance(step, dict) and isinstance(step.get("depends_on", []), list)
+    }
+    visiting, visited = set(), set()
+    reported_cycles = set()
+
+    def visit_dependency(step_id, trail):
+        if step_id in visiting:
+            cycle = tuple(sorted(set(trail[trail.index(step_id):] if step_id in trail else trail)))
+            if cycle and cycle not in reported_cycles:
+                reported_cycles.add(cycle)
+                findings.append(_finding(
+                    "CYCLIC_DEPENDENCY", "error", "",
+                    "Dependency cycle detected among steps: " + ", ".join(cycle) + ".",
+                ))
+            return
+        if step_id in visited:
+            return
+        visiting.add(step_id)
+        for dependency in graph.get(step_id, []):
+            if dependency in graph:
+                visit_dependency(dependency, trail + [dependency])
+        visiting.discard(step_id)
+        visited.add(step_id)
+
+    for step_id in graph:
+        visit_dependency(step_id, [step_id])
+
     deliverables = set()
     for target in planned_paths:
         candidate = _inside(root_path, target)
@@ -304,7 +371,7 @@ def check_coherence(state, root="."):
         if suffix == ".py":
             _check_python(path, content, root_path, known_paths, findings)
         elif suffix in {".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"}:
-            _check_javascript(path, content, known_paths, findings)
+            _check_javascript(path, content, root_path, known_paths, findings)
         elif suffix == ".json":
             _check_json(path, content, root_path, known_paths, findings)
         _check_incomplete(path, content, findings)
