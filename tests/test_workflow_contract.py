@@ -9,6 +9,16 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("cancel-in-progress: false", workflow)
         self.assertIn('MAX_STEPS_PER_RUN: "2"', workflow)
 
+    def test_project_files_use_r2_and_git_commits_only_task_state(self):
+        workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
+        self.assertIn("pip install requests openai boto3", workflow)
+        for secret in ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME"):
+            self.assertIn(f"{secret}: ${{{{ secrets.{secret} }}}}", workflow)
+        self.assertIn("git add -- state.json state/", workflow)
+        self.assertNotIn("git add -A", workflow)
+        self.assertIn("PROJECT_ID: ${{ github.event.client_payload.project_id || '' }}", workflow)
+        self.assertIn('"project_id": state.get("project_id")', Path("worker_loop.py").read_text(encoding="utf-8"))
+
     def test_final_report_uses_a_real_multiline_output_delimiter(self):
         workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
         self.assertIn('delimiter = "REPORT_" + uuid.uuid4().hex', workflow)
