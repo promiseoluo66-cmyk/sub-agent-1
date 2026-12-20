@@ -8,6 +8,7 @@ from worker_reporting import build_report_payload
 from task_state import load_current_state, save_partitioned_state
 from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
 from context_manager import build_planner_context, build_step_context
+from coherence_checker import check_coherence
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -746,7 +747,24 @@ def main():
             state["status"] = "blocked"
             state["blocked_reason"] = "; ".join(fails)[:500]
         else:
-            state["status"] = "completed"
+            coherence = check_coherence(state, ".")
+            state["coherence_report"] = coherence
+            state.setdefault("history", []).append({
+                "event": "coherence_check",
+                "passed": coherence["passed"],
+                "errors": coherence["summary"]["errors"],
+                "warnings": coherence["summary"]["warnings"],
+                "finding_codes": sorted({item["code"] for item in coherence["findings"]}),
+                "ts": now(),
+            })
+            if not coherence["passed"]:
+                codes = sorted({item["code"] for item in coherence["findings"] if item["severity"] == "error"})
+                state["status"] = "blocked"
+                state["blocked_reason"] = (
+                    "Coherence check failed: " + ", ".join(codes[:12])
+                )[:500]
+            else:
+                state["status"] = "completed"
         save_state(state)
 
     if state["status"] in ("completed", "blocked"):
