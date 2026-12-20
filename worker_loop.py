@@ -802,7 +802,7 @@ def main():
                     step["last_error"] = None
                     state["history"].append({"step": step["id"], "event": "done", "duration_seconds": elapsed, "attempt": step["attempts"], "ts": now()})
                     emit_event("step_completed", state.get("task_id"), step_id=str(step.get("id")), attempt=step["attempts"], duration_seconds=elapsed, verification_exit_code=rc)
-                    save_state(state, include_paths=[path])
+                    save_state(state)
                     break
                 step["status"] = "retrying"
                 step["last_error"] = out[-1500:]
