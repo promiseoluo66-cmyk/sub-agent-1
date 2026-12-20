@@ -17,7 +17,7 @@
       "title": "Implement multi_run_acceptance/cli.py command-line interface wiring to task_store",
       "target_file": "multi_run_acceptance/cli.py",
       "verify": "python3 -m py_compile multi_run_acceptance/cli.py && grep -q 'def main' multi_run_acceptance/cli.py && python3 multi_run_acceptance/cli.py --help > /dev/null",
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": null
     },
@@ -55,10 +55,10 @@
   "max_total_hours": 12,
   "max_steps_per_run": 2,
   "max_total_steps": 120,
-  "total_steps_executed": 1,
+  "total_steps_executed": 2,
   "token_budget": 3000000,
   "started_at": "2026-12-20T07:27:12.626629Z",
-  "last_updated": "2026-12-20T07:28:33.917238Z",
+  "last_updated": "2026-12-20T07:28:34.788242Z",
   "blocked_reason": null,
   "history": [
     {
