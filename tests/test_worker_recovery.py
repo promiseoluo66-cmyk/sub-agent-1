@@ -1,5 +1,8 @@
+import tempfile
 import unittest
+from pathlib import Path
 
+from task_state import load_current_state, save_partitioned_state
 from worker_recovery import reconcile_blocked_state
 
 
@@ -89,6 +92,40 @@ class RecoverySafetyTests(unittest.TestCase):
                   if event.get("event") == "dependency_invalidation"]
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]["invalidated_step_ids"], ["child"])
+
+    def test_interrupted_checkpoint_roundtrips_and_resumes_only_after_reverification(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = {
+                "task_id": "interrupted-task",
+                "status": "blocked",
+                "blocked_reason": "execution interrupted",
+                "history": [{"event": "run_wallclock_checkpoint", "steps_this_run": 1}],
+                "steps": [
+                    {"id": 1, "target_file": "src/base.py", "verify": "base-check",
+                     "done": True, "attempts": 1},
+                    {"id": 2, "target_file": "src/next.py", "verify": "next-check",
+                     "depends_on": [1], "done": False, "attempts": 1,
+                     "last_error": "interrupted before completion"},
+                ],
+            }
+            Path(root, "src").mkdir()
+            Path(root, "src", "base.py").write_text("BASE = True", encoding="utf-8")
+            save_partitioned_state(state, root)
+
+            restored = load_current_state(root)
+            self.assertEqual(restored["status"], "blocked")
+            self.assertEqual(restored["steps"][1]["last_error"], "interrupted before completion")
+            verified = reconcile_blocked_state(
+                restored, lambda command: (0, "ok"),
+                file_exists=lambda path: Path(root, path).is_file(),
+            )
+            self.assertEqual(verified, [1])
+            self.assertEqual(restored["status"], "in_progress")
+            self.assertFalse(restored["steps"][1]["done"])
+            self.assertEqual(restored["steps"][1]["attempts"], 0)
+            self.assertEqual(
+                restored["history"][-1]["event"], "blocked_task_reconciled"
+            )
 
     def test_rejects_non_blocked_state(self):
         state = self._state()
