@@ -797,11 +797,30 @@ def main():
                 "ts": now(),
             })
             if not coherence["passed"]:
-                codes = sorted({item["code"] for item in coherence["findings"] if item["severity"] == "error"})
-                state["status"] = "blocked"
-                state["blocked_reason"] = (
-                    "Coherence check failed: " + ", ".join(codes[:12])
-                )[:500]
+                trigger = replan_trigger(state)
+                if trigger:
+                    try:
+                        state["replan_context"] = trigger
+                        revised_steps = planner(state, max_attempts=2)
+                        apply_replanned_plan(state, revised_steps, trigger)
+                        state.pop("replan_context", None)
+                    except BudgetExceeded as exc:
+                        state["status"] = "blocked"
+                        state["blocked_reason"] = str(exc)
+                    except Exception as exc:
+                        state["status"] = "blocked"
+                        state["blocked_reason"] = f"Re-planner failed: {safe_response_excerpt(exc, 400)}"
+                        state.setdefault("history", []).append({
+                            "event": "replan_failed", "trigger": trigger,
+                            "reason": state["blocked_reason"], "ts": now()
+                        })
+                        state.pop("replan_context", None)
+                else:
+                    codes = sorted({item["code"] for item in coherence["findings"] if item["severity"] == "error"})
+                    state["status"] = "blocked"
+                    state["blocked_reason"] = (
+                        "Coherence check failed: " + ", ".join(codes[:12])
+                    )[:500]
             else:
                 state["status"] = "completed"
         save_state(state)
