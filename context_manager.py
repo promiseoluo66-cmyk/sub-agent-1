@@ -54,7 +54,7 @@ def _safe_relative(path):
     if any(part in EXCLUDED_DIRS for part in candidate.parts):
         return None
     name = candidate.name.lower()
-    if name in {".env", ".env.local", ".env.production", "state.json", "credentials.json"}:
+    if name in {".env", ".env.local", ".env.production", "credentials.json"}:
         return None
     if name.startswith(".env.") and name not in {".env.example", ".env.sample", ".env.template"}:
         return None
