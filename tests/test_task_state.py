@@ -58,6 +58,36 @@ class PartitionedTaskStateTests(unittest.TestCase):
             self.assertEqual(load_partitioned_state("legacy-task", root)["status"], "blocked")
             self.assertEqual(json.loads(Path(root, "state", "current.json").read_text())["schema_version"], SCHEMA_VERSION)
 
+    def test_plan_and_runtime_steps_are_physically_separated(self):
+        with tempfile.TemporaryDirectory() as root:
+            state = {
+                "task_id": "separated-task",
+                "steps": [{"id": 1, "title": "Build", "target_file": "app.py",
+                           "verify": "true", "attempts": 3, "done": False,
+                           "last_error": "retry"}],
+            }
+            save_partitioned_state(state, root)
+            directory = Path(root, "state", "separated-task")
+            plan = json.loads((directory / "plan.json").read_text())
+            runtime = json.loads((directory / "steps.json").read_text())
+            self.assertEqual(plan["steps"][0]["target_file"], "app.py")
+            self.assertNotIn("attempts", plan["steps"][0])
+            self.assertEqual(runtime["steps"][0]["attempts"], 3)
+            self.assertNotIn("target_file", runtime["steps"][0])
+
+    def test_missing_active_partition_fails_closed(self):
+        with tempfile.TemporaryDirectory() as root:
+            pointer = Path(root, "state", "current.json")
+            pointer.parent.mkdir(parents=True)
+            pointer.write_text(json.dumps({
+                "schema_version": SCHEMA_VERSION, "task_id": "missing-task"
+            }), encoding="utf-8")
+            Path(root, "state.json").write_text(json.dumps({
+                "task_id": "older-task", "steps": []
+            }), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_current_state(root)
+
     def test_repeated_save_does_not_duplicate_history(self):
         with tempfile.TemporaryDirectory() as root:
             state = {"task_id": "repeat-task", "steps": [],
