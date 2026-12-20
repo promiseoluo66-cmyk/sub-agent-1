@@ -4,6 +4,7 @@ from pathlib import Path, PurePosixPath
 from openai import OpenAI, APIStatusError
 from worker_recovery import reconcile_blocked_state
 from worker_safety import atomic_write_json, stable_report_id, validate_relative_target
+from task_state import load_current_state, save_partitioned_state
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -97,10 +98,7 @@ def set_multiline_output(key, value):
 
 
 def load_state():
-    if os.path.exists(STATE_PATH):
-        with open(STATE_PATH) as f:
-            return json.load(f)
-    return None
+    return load_current_state(".", STATE_PATH)
 
 def commit_checkpoint(extra_paths=None):
     if os.environ.get("GITHUB_ACTIONS") != "true":
@@ -132,8 +130,10 @@ def state_checkpoint_label():
 def save_state(state, include_paths=None):
     state["last_updated"] = now()
     state["history"] = state.get("history", [])[-30:]
+    task_directory = save_partitioned_state(state, ".")
     atomic_write_json(STATE_PATH, state)
-    commit_checkpoint(include_paths)
+    partition_path = task_directory.relative_to(Path.cwd()).as_posix()
+    commit_checkpoint([partition_path, "state/current.json", *(include_paths or [])])
 
 
 def fresh_state(task, task_id):
