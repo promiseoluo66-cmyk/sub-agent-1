@@ -10,7 +10,7 @@ from worker_safety import atomic_write_json
 
 SCHEMA_VERSION = 1
 TASK_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-MUTABLE_STEP_FIELDS = {"attempts", "done", "last_error", "started_at", "completed_at", "result"}
+MUTABLE_STEP_FIELDS = {"attempts", "done", "last_error", "started_at", "completed_at", "result", "status", "last_output", "verification"}
 
 
 def _task_directory(task_id, root):
@@ -86,7 +86,12 @@ def save_partitioned_state(snapshot, root="."):
             raise ValueError("each task step must be an object")
         plan_steps.append({key: value for key, value in step.items() if key not in MUTABLE_STEP_FIELDS})
     plan = {"schema_version": SCHEMA_VERSION, "task_id": task_id, "steps": plan_steps}
-    execution = {"schema_version": SCHEMA_VERSION, "task_id": task_id, "steps": steps}
+    runtime_steps = [
+        {key: value for key, value in step.items()
+         if key == "id" or key in MUTABLE_STEP_FIELDS}
+        for step in steps
+    ]
+    execution = {"schema_version": SCHEMA_VERSION, "task_id": task_id, "steps": runtime_steps}
     verification = {
         "schema_version": SCHEMA_VERSION,
         "task_id": task_id,
@@ -147,8 +152,9 @@ def load_current_state(root=".", legacy_path="state.json"):
     if pointer.exists():
         current = _read_json(pointer)
         state = load_partitioned_state(current.get("task_id"), root)
-        if state is not None:
-            return state
+        if state is None:
+            raise ValueError("active task pointer references missing partitioned state")
+        return state
     legacy = Path(root) / legacy_path
     if not legacy.exists():
         return None
