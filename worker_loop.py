@@ -789,6 +789,8 @@ def main():
                 emit_event("step_execution_failed", state.get("task_id"), step_id=str(step.get("id")), attempt=step.get("attempts"), duration_seconds=elapsed, error=step["last_error"][:500])
             save_state(state)
         else:
+            step["status"] = "failed"
+            emit_event("step_retries_exhausted", state.get("task_id"), step_id=str(step.get("id")), attempts=step.get("attempts"), error=safe_response_excerpt(step.get("last_error"), 500))
             trigger = replan_trigger(state)
             if trigger:
                 try:
