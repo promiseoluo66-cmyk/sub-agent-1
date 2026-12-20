@@ -322,3 +322,24 @@ def complete_task(task_id: int, path: Optional[PathLike] = None) -> Dict[str, An
             return task
 
     raise TaskNotFoundError(f"No task with id {tid}.")
+
+
+# Backwards-compatible object-oriented interface used by the acceptance tests.
+# The module-level functions remain the canonical implementation.
+StoreError = StorageError
+
+
+class TaskStore:
+    """Convenience wrapper around the module-level task store operations."""
+
+    def __init__(self, path: Optional[PathLike] = None) -> None:
+        self.path = _resolve_path(path)
+
+    def add(self, title: str) -> Dict[str, Any]:
+        return add_task(title, self.path)
+
+    def list(self, include_done: bool = True) -> List[Dict[str, Any]]:
+        return list_tasks(self.path, include_completed=include_done)
+
+    def complete(self, task_id: int) -> Dict[str, Any]:
+        return complete_task(task_id, self.path)
