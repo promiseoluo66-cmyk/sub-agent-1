@@ -14,7 +14,7 @@ from replanner import replan_trigger, apply_replanned_plan
 from dependency_recovery import order_steps
 from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
-from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout
+from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -36,7 +36,7 @@ def initialize_workspace(state):
     """Restore the project snapshot from R2 before planning, building, or recovery."""
     global WORKSPACE_ROOT, PROJECT_WORKSPACE
     persisted_project_id = state.get("project_id")
-    legacy_task_state = (not persisted_project_id) or state.get("legacy_workspace_migration_pending") is True
+    legacy_task_state = requires_legacy_migration(state)
     if persisted_project_id and PROJECT_ID and persisted_project_id != PROJECT_ID:
         raise WorkspaceError("dispatched project_id does not match the persisted task project")
     project_id = persisted_project_id or PROJECT_ID or state.get("task_id")
