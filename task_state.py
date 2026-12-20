@@ -24,7 +24,7 @@ SCHEMA_MIGRATIONS = {
 
 
 TASK_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-MUTABLE_STEP_FIELDS = {"attempts", "done", "last_error", "started_at", "completed_at", "result", "status", "last_output", "verification"}
+MUTABLE_STEP_FIELDS = {"attempts", "done", "last_error", "started_at", "completed_at", "result", "status", "last_output", "verification", "attempt_started_at", "attempt_completed_at", "duration_seconds"}
 
 
 def _task_directory(task_id, root):
