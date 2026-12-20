@@ -793,12 +793,16 @@ def main():
                 )
                 workspace_metrics = PROJECT_WORKSPACE.publish()
                 emit_event("project_workspace_published", state.get("task_id"), project_id=state.get("project_id"), files=workspace_metrics["files"], bytes=workspace_metrics["bytes"], cleanup_failures=workspace_metrics["cleanup_failures"])
+                published_snapshot = PROJECT_WORKSPACE.local_snapshot()
                 rc, out = run_cmd(step["verify"], cwd=WORKSPACE_ROOT)
-                enforce_target_files(
+                verification_changes = enforce_target_files(
                     {s["target_file"] for s in state["steps"]},
-                    before_snapshot=workspace_before,
+                    before_snapshot=published_snapshot,
                     root=WORKSPACE_ROOT,
                 )
+                if verification_changes:
+                    verification_metrics = PROJECT_WORKSPACE.publish()
+                    emit_event("project_workspace_updated_after_verification", state.get("task_id"), project_id=state.get("project_id"), files=verification_metrics["files"], bytes=verification_metrics["bytes"])
                 elapsed = max(0.0, (parse_time(now()) - parse_time(step["attempt_started_at"])).total_seconds())
                 step["duration_seconds"] = round(float(step.get("duration_seconds", 0) or 0) + elapsed, 3)
                 step["attempt_completed_at"] = now()
