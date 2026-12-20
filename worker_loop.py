@@ -14,6 +14,7 @@ from replanner import replan_trigger, apply_replanned_plan
 from dependency_recovery import order_steps
 from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
+from r2_workspace import R2Workspace, WorkspaceError
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -24,8 +25,35 @@ REPO_NAME = os.environ["GITHUB_REPOSITORY"].split("/")[-1]
 AGENT_ID = REPO_NAME.replace("sub-agent-", "")
 TASK = os.environ.get("TASK", "").strip()
 TASK_ID = os.environ.get("TASK_ID", "").strip()
+PROJECT_ID = os.environ.get("PROJECT_ID", "").strip()
 EVENT = os.environ.get("EVENT", "manual")
 STATE_PATH = "state.json"
+WORKSPACE_ROOT = Path.cwd()
+PROJECT_WORKSPACE = None
+
+
+def initialize_workspace(state):
+    """Restore the project snapshot from R2 before planning, building, or recovery."""
+    global WORKSPACE_ROOT, PROJECT_WORKSPACE
+    persisted_project_id = state.get("project_id")
+    if persisted_project_id and PROJECT_ID and persisted_project_id != PROJECT_ID:
+        raise WorkspaceError("dispatched project_id does not match the persisted task project")
+    project_id = persisted_project_id or PROJECT_ID or state.get("task_id")
+    if not project_id:
+        raise WorkspaceError("task has no project_id or task_id for workspace isolation")
+    state["project_id"] = project_id
+    if PROJECT_WORKSPACE is not None:
+        if PROJECT_WORKSPACE.project_id != project_id:
+            raise WorkspaceError("one worker run cannot switch project workspaces")
+        return PROJECT_WORKSPACE
+    runner_temp = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir()))
+    workspace_path = runner_temp / "agent-project-workspaces" / f"{project_id}-{state['task_id']}"
+    workspace = R2Workspace.from_env(project_id, workspace_path)
+    restored_files = workspace.restore()
+    WORKSPACE_ROOT = workspace_path.resolve()
+    PROJECT_WORKSPACE = workspace
+    emit_event("project_workspace_restored", state.get("task_id"), project_id=project_id, files_restored=restored_files, backend="cloudflare_r2")
+    return workspace
 
 client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, max_retries=0, timeout=120.0)
 
@@ -66,14 +94,14 @@ def parse_time(value):
     return parsed.astimezone(datetime.timezone.utc)
 
 
-def safe_target_path(value):
-    normalized = validate_relative_target(value, Path.cwd())
+def safe_target_path(value, root=None):
+    normalized = validate_relative_target(value, root or WORKSPACE_ROOT)
     if normalized in {"state.json", "state.json.tmp", "repo_map.md", "done.md"} or normalized.startswith(".git/"):
         raise ValueError(f"target_file is reserved: {normalized}")
     return normalized
 
 
-def validate_plan(steps):
+def validate_plan(steps, root=None):
     if not isinstance(steps, list) or not 1 <= len(steps) <= 20:
         raise ValueError("Planner must return between 1 and 20 steps")
     seen_ids = set()
@@ -84,7 +112,7 @@ def validate_plan(steps):
         if step_id in seen_ids:
             raise ValueError(f"duplicate Planner step id: {step_id}")
         seen_ids.add(step_id)
-        target = safe_target_path(step.get("target_file"))
+        target = safe_target_path(step.get("target_file"), root)
         step["id"] = step.get("id", index)
         step["target_file"] = target
         if not isinstance(step.get("verify"), str) or not step["verify"].strip():
@@ -155,6 +183,7 @@ def fresh_state(task, task_id):
         raise ValueError("MAX_STEPS_PER_RUN must be between 1 and 40")
     return {
         "task_id": task_id,
+        "project_id": PROJECT_ID or task_id,
         "goal": task,
         "status": "pending",
         "steps": [],
@@ -253,7 +282,7 @@ def call_llm(system, user, max_tokens):
     )
     return r.choices[0].message.content, r.usage
 
-def run_cmd(cmd, timeout=300):
+def run_cmd(cmd, timeout=300, cwd=None):
     """Run one bounded verification command without a shell or inherited secrets."""
     try:
         ceiling = int(os.environ.get("MAX_VERIFY_TIMEOUT_SECONDS", "300"))
@@ -264,7 +293,7 @@ def run_cmd(cmd, timeout=300):
     bounded_timeout = min(max(1, int(timeout)), ceiling)
     if shutil.which("rtk") and not cmd.lstrip().startswith("rtk "):
         cmd = "rtk " + cmd
-    return run_isolated_command(cmd, bounded_timeout, cwd=Path.cwd())
+    return run_isolated_command(cmd, bounded_timeout, cwd=cwd or WORKSPACE_ROOT)
 
 def repo_map():
     path = "repo_map.md"
@@ -283,8 +312,8 @@ def done_commands():
     block = text.split(marker, 1)[1].split("```", 1)[0]
     return [line.strip() for line in block.splitlines() if line.strip() and not line.strip().startswith("#")]
 
-def build_builder_context(state, step):
-    return build_step_context(state, step)
+def build_builder_context(state, step, root=None):
+    return build_step_context(state, step, root or WORKSPACE_ROOT)
 
 def safe_response_excerpt(value, limit=1000):
     text = str(value or "")
@@ -297,9 +326,10 @@ def safe_response_excerpt(value, limit=1000):
     return text[:limit]
 
 
-def planner(state, max_attempts=2):
+def planner(state, max_attempts=2, root=None):
+    root = root or WORKSPACE_ROOT
     state["done_commands"] = done_commands()
-    prompt = build_planner_context(state)
+    prompt = build_planner_context(state, root)
     replan_context = state.get("replan_context")
     if isinstance(replan_context, dict):
         prompt += (
@@ -354,7 +384,7 @@ def planner(state, max_attempts=2):
             except (json.JSONDecodeError, TypeError) as exc:
                 raise ValueError(f"Planner returned invalid JSON: {exc}") from exc
 
-            steps = validate_plan(data.get("steps") if isinstance(data, dict) else None)
+            steps = validate_plan(data.get("steps") if isinstance(data, dict) else None, root)
             print(
                 f"[planner] success attempt={attempt}/{max_attempts} "
                 f"http_status={status} content_type={content_type}"
@@ -406,14 +436,15 @@ def planner(state, max_attempts=2):
         f"Planner failed after {attempt} attempt(s): {safe_response_excerpt(last_error, 300)}"
     )
 
-def builder(state, step, max_attempts=2):
+def builder(state, step, max_attempts=2, root=None):
     """Generate and validate one complete deliverable, retrying malformed/truncated JSON.
 
     Every paid response is checkpointed before parsing so failed generations are
     still included in token accounting. A retry receives the exact parse/validation
     failure and a larger output allowance when the provider reports truncation.
     """
-    context = build_builder_context(state, step)
+    root = root or WORKSPACE_ROOT
+    context = build_builder_context(state, step, root)
     validation_feedback = None
     last_error = "unknown Builder error"
 
@@ -472,8 +503,8 @@ def builder(state, step, max_attempts=2):
 
             if not isinstance(data, dict):
                 raise ValueError("Builder response JSON root must be an object")
-            expected = safe_target_path(step.get("target_file"))
-            path = safe_target_path(data.get("path"))
+            expected = safe_target_path(step.get("target_file"), root)
+            path = safe_target_path(data.get("path"), root)
             if path != expected:
                 raise ValueError(
                     f"Builder path mismatch: expected {expected!r}, received {path!r}"
@@ -495,7 +526,7 @@ def builder(state, step, max_attempts=2):
                         f"{detail} ({location}). Return the complete corrected file."
                     ) from exc
 
-            atomic_write_text(path, content, Path.cwd())
+            atomic_write_text(path, content, root)
             emit_event("builder_completed", state.get("task_id"), step_id=str(step.get("id")), attempt=attempt, target_file=path, response_chars=len(out))
             print(
                 f"[builder] success attempt={attempt}/{max_attempts} "
@@ -528,57 +559,22 @@ def builder(state, step, max_attempts=2):
         f"{safe_response_excerpt(last_error, 1000)}"
     )
 
-def enforce_target_files(allowed):
-    # Ask Git for individual untracked files; the default status mode can collapse
-    # an entire new directory into one "?? directory/" entry.
-    def normalize(path):
-        normalized = PurePosixPath(path.replace("\\\\", "/")).as_posix()
-        if normalized in ("", ".") or normalized == ".." or normalized.startswith("../"):
-            raise ValueError(f"invalid repository path from Git status: {path!r}")
-        return normalized
-
-    allowed_paths = {normalize(path) for path in allowed}
-    protected_paths = {"state.json", "state.json.tmp", "repo_map.md", "done.md"}
-
-    status = subprocess.run(
-        ["git", "status", "--porcelain=v1", "--untracked-files=all"],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-
-    for line in status.stdout.splitlines():
-        if len(line) < 4:
-            continue
-        status_code = line[:2]
-        path = line[3:]
-        # Renames are not valid Builder output; protect both sides by restoring
-        # the destination and the source where Git reports it.
-        paths = [path]
-        if " -> " in path:
-            paths = [part.strip() for part in path.split(" -> ", 1)]
-        for reported_path in paths:
-            normalized = normalize(reported_path)
-            if normalized in allowed_paths or normalized in protected_paths:
-                continue
-
-            literal_pathspec = f":(literal){reported_path}"
-            tracked = subprocess.run(
-                ["git", "ls-files", "--error-unmatch", "--", literal_pathspec],
-                capture_output=True,
-                text=True,
-            )
-            if tracked.returncode == 0:
-                subprocess.run(
-                    ["git", "restore", "--source=HEAD", "--staged", "--worktree",
-                     "--", literal_pathspec],
-                    check=False,
-                )
-            elif status_code == "??":
-                subprocess.run(
-                    ["git", "clean", "-f", "--", literal_pathspec],
-                    check=False,
-                )
+def enforce_target_files(allowed, before_snapshot=None, root=None):
+    """Reject Builder writes outside the current planned deliverable set."""
+    root = Path(root or WORKSPACE_ROOT).resolve()
+    allowed_paths = {safe_target_path(path, root) for path in allowed}
+    before_snapshot = before_snapshot or {}
+    after_snapshot = PROJECT_WORKSPACE.local_snapshot()
+    changed = {
+        path for path in set(before_snapshot) | set(after_snapshot)
+        if before_snapshot.get(path) != after_snapshot.get(path)
+    }
+    unexpected = sorted(changed - allowed_paths)
+    if unexpected:
+        raise ValueError(
+            "Builder changed files outside its planned deliverables: "
+            + ", ".join(unexpected[:20])
+        )
 
 def emit_report(state):
     head_sha = subprocess.run(
@@ -675,7 +671,19 @@ def main():
             raise RuntimeError("resume_blocked is only allowed for a blocked task")
         for step in state.get("steps", []):
             safe_target_path(step.get("target_file"))
-        recovered = reconcile_blocked_state(state, run_cmd)
+        try:
+            initialize_workspace(state)
+        except WorkspaceError as exc:
+            state["status"] = "blocked"
+            state["blocked_reason"] = f"R2 workspace unavailable: {exc}"
+            save_state(state)
+            emit_report(state)
+            return
+        recovered = reconcile_blocked_state(
+            state,
+            lambda command: run_cmd(command, cwd=WORKSPACE_ROOT),
+            file_exists=lambda value: (WORKSPACE_ROOT / value).is_file(),
+        )
         emit_event("blocked_state_reconciled", state.get("task_id"), verified_deliverables=recovered)
         print(f"[recovery] verified completed deliverables: {recovered}")
         save_state(state)
@@ -684,13 +692,22 @@ def main():
             f"unsupported workflow event {EVENT!r}; use run_task, continue_loop, or resume_blocked"
         )
 
+    try:
+        initialize_workspace(state)
+    except WorkspaceError as exc:
+        state["status"] = "blocked"
+        state["blocked_reason"] = f"R2 workspace unavailable: {exc}"
+        save_state(state)
+        emit_report(state)
+        return
+
     if state["status"] in ("completed", "blocked"):
         emit_report(state)
         return
 
     if not state["steps"]:
         try:
-            state["steps"] = planner(state, max_attempts=2)
+            state["steps"] = planner(state, max_attempts=2, root=WORKSPACE_ROOT)
             state["status"] = "in_progress"
             state["blocked_reason"] = None
             save_state(state)
@@ -764,9 +781,16 @@ def main():
             steps_this_run += 1
             save_state(state)
             try:
-                path = builder(state, step)
-                enforce_target_files({s["target_file"] for s in state["steps"]})
-                rc, out = run_cmd(step["verify"])
+                workspace_before = PROJECT_WORKSPACE.local_snapshot()
+                path = builder(state, step, root=WORKSPACE_ROOT)
+                enforce_target_files(
+                    {s["target_file"] for s in state["steps"]},
+                    before_snapshot=workspace_before,
+                    root=WORKSPACE_ROOT,
+                )
+                workspace_metrics = PROJECT_WORKSPACE.publish()
+                emit_event("project_workspace_published", state.get("task_id"), project_id=state.get("project_id"), files=workspace_metrics["files"], bytes=workspace_metrics["bytes"])
+                rc, out = run_cmd(step["verify"], cwd=WORKSPACE_ROOT)
                 elapsed = max(0.0, (parse_time(now()) - parse_time(step["attempt_started_at"])).total_seconds())
                 step["duration_seconds"] = round(float(step.get("duration_seconds", 0) or 0) + elapsed, 3)
                 step["attempt_completed_at"] = now()
@@ -783,6 +807,14 @@ def main():
                 step["status"] = "retrying"
                 step["last_error"] = out[-1500:]
                 emit_event("step_verification_failed", state.get("task_id"), step_id=str(step.get("id")), attempt=step["attempts"], duration_seconds=elapsed, verification_exit_code=rc, error=safe_response_excerpt(step["last_error"], 500))
+            except WorkspaceError as exc:
+                step["status"] = "blocked"
+                step["attempt_completed_at"] = now()
+                state["status"] = "blocked"
+                state["blocked_reason"] = f"R2 workspace failure: {exc}"
+                emit_event("project_workspace_failed", state.get("task_id"), error=safe_response_excerpt(exc, 500))
+                save_state(state)
+                break
             except BudgetExceeded as exc:
                 step["status"] = "blocked"
                 step["attempt_completed_at"] = now()
@@ -849,14 +881,14 @@ def main():
         for cmd in done_commands():
             neg = cmd.startswith("!")
             c = cmd[1:].strip() if neg else cmd
-            rc, out = run_cmd(c)
+            rc, out = run_cmd(c, cwd=Path.cwd())
             if (neg and rc == 0) or (not neg and rc != 0):
                 fails.append(f"{cmd}: {out[-300:]}")
         if fails:
             state["status"] = "blocked"
             state["blocked_reason"] = "; ".join(fails)[:500]
         else:
-            coherence = check_coherence(state, ".")
+            coherence = check_coherence(state, WORKSPACE_ROOT)
             state["coherence_report"] = coherence
             emit_event("coherence_check_completed", state.get("task_id"), passed=coherence.get("passed"), errors=coherence.get("summary", {}).get("errors"), warnings=coherence.get("summary", {}).get("warnings"))
             state.setdefault("history", []).append({
@@ -893,7 +925,7 @@ def main():
                         "Coherence check failed: " + ", ".join(codes[:12])
                     )[:500]
             else:
-                verification = run_verification(".")
+                verification = run_verification(WORKSPACE_ROOT)
                 state["verification_report"] = verification
                 emit_event("e2e_verification_completed", state.get("task_id"), status=verification.get("status"), results=len(verification.get("results", [])))
                 state.setdefault("history", []).append({
@@ -931,7 +963,7 @@ def main():
             emit_report(state)
         else:
             save_state(state)
-            set_output("continue_payload", json.dumps({"task_id": state["task_id"], "ref": "main"}))
+            set_output("continue_payload", json.dumps({"task_id": state["task_id"], "project_id": state.get("project_id"), "ref": "main"}))
             set_output("action", "continue")
 
 if __name__ == "__main__":
