@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, json, subprocess, shutil, uuid, datetime, sys, re, time
+import os, json, subprocess, shutil, uuid, datetime, sys, re, time, tempfile
 from pathlib import Path, PurePosixPath
 from openai import OpenAI
 from worker_recovery import reconcile_blocked_state
@@ -57,15 +57,15 @@ def initialize_workspace(state):
 
 client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, max_retries=0, timeout=120.0)
 
-PLANNER_SYSTEM = """You are the Planner for a repository worker. Return a plan of 1-20 implementation steps.
+PLANNER_SYSTEM = """You are the Planner for a project workspace worker. Return a plan of 1-20 implementation steps.
 Every step must create or update one ordinary deliverable file and include one verification command that exits 0 only when that file is correct. Verification must be a single executable plus arguments; do not use shell pipes, redirects, chaining, substitutions, or other shell syntax. When useful, include optional context_files (relative paths to existing interfaces/contracts) and depends_on (prior step IDs) so the worker can retrieve exact dependencies.
 CRITICAL FILE SAFETY RULES:
 - NEVER set target_file to state.json, state.json.tmp, repo_map.md, done.md, or anything inside .git/.
 - NEVER create a step to update state, commit, push, report, dispatch, or modify workflow/secrets/swarm infrastructure. The runtime handles those operations.
 - Do not target worker_loop.py, boss scripts, config.json, or any .github/ path unless the user task explicitly requires that exact file.
-- target_file must be a relative repository path for a deliverable explicitly required by the task.
+- target_file must be a relative path inside the persistent project workspace for a deliverable explicitly required by the task.
 - One target_file per step. Reusing the same deliverable file in multiple steps is allowed.
-Use the repo map to understand existing symbols; do not re-plan work already done.
+Use the supplied project workspace inventory and existing files to understand interfaces; do not re-plan work already done.
 If done.md has a done_commands block, incorporate those checks into the final step verify command where practical; do not create a file for the checks themselves.
 Output exactly ONE compact JSON object and nothing else:
 {"steps":[{"id":1,"title":"...","target_file":"relative/path.ext","verify":"..."}]}
@@ -838,7 +838,7 @@ def main():
             if trigger:
                 try:
                     state["replan_context"] = trigger
-                    revised_steps = planner(state, max_attempts=2)
+                    revised_steps = planner(state, max_attempts=2, root=WORKSPACE_ROOT)
                     apply_replanned_plan(state, revised_steps, trigger)
                     state.pop("replan_context", None)
                     save_state(state)
