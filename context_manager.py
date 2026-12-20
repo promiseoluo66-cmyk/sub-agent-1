@@ -275,11 +275,21 @@ def build_planner_context(state, root="."):
     limits = _limits(state)
     inventory = repository_inventory(root, limits["max_inventory_files"])
     summary = rolling_summary(state, limits["max_summary_chars"])
+    overview_files = []
+    overview_remaining = min(8000, limits["max_total_file_chars"])
+    for path in inventory:
+        if Path(path).name.lower() not in PINNED_NAMES or overview_remaining <= 0:
+            continue
+        body = _read_bounded(Path(root) / path, min(2000, overview_remaining))
+        if body is not None:
+            overview_files.append({"path": path, "content": body})
+            overview_remaining -= len(body)
     payload = {
         "goal": state.get("goal", ""),
         "project_summary": summary,
         "completed_commands": state.get("done_commands", [])[:30],
         "repository_file_inventory": inventory,
+        "project_overview_files": overview_files,
         "planner_output_contract": {
             "steps": "1-20 implementation steps",
             "target_file": "one relative path to a task deliverable per step",
