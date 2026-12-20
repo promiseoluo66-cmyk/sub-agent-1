@@ -93,7 +93,7 @@ def build_step_metrics(steps):
     return {
         "steps_total": len(metrics),
         "steps_done": sum(1 for item in metrics if item["status"] == "completed" or item["status"] == "done"),
-        "steps_failed": sum(1 for item in metrics if item["status"] == "failed"),
+        "steps_failed": sum(1 for item in metrics if item["status"] in {"failed", "blocked"}),
         "steps": metrics,
     }
 
