@@ -13,6 +13,7 @@ from coherence_checker import check_coherence
 from replanner import replan_trigger, apply_replanned_plan
 from dependency_recovery import order_steps
 from verification_harness import run_verification
+from observability import emit_event, write_task_artifacts
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -141,6 +142,7 @@ def save_state(state, include_paths=None):
     task_directory = save_partitioned_state(state, ".")
     atomic_write_json(STATE_PATH, state)
     partition_path = task_directory.relative_to(Path.cwd()).as_posix()
+    emit_event("state_checkpoint", state.get("task_id"), status=state.get("status"), steps_done=sum(1 for item in state.get("steps", []) if item.get("done")), steps_total=len(state.get("steps", [])), history_events=len(state.get("history", [])))
     commit_checkpoint([partition_path, "state/current.json", *(include_paths or [])])
 
 
@@ -587,6 +589,8 @@ def emit_report(state):
         os.environ["GITHUB_REPOSITORY"],
         head_sha,
     )
+    artifact_root = write_task_artifacts(state, payload, ".")
+    emit_event("task_report_emitted", state.get("task_id"), status=state.get("status"), artifact_directory=str(artifact_root), report_id=payload.get("report_id"))
     set_output("action", "report")
     set_multiline_output("report_payload", json.dumps(payload))
 
@@ -741,6 +745,10 @@ def main():
             if steps_this_run >= state.get("max_steps_per_run", 40) or time.monotonic() >= run_deadline:
                 break
             step["attempts"] += 1
+            step["status"] = "running"
+            step["attempt_started_at"] = now()
+            step.setdefault("started_at", step["attempt_started_at"])
+            emit_event("step_started", state.get("task_id"), step_id=str(step.get("id")), attempt=step["attempts"], target_file=step.get("target_file"), plan_version=state.get("plan_version"))
             state["total_steps_executed"] = state.get("total_steps_executed", 0) + 1
             steps_this_run += 1
             save_state(state)
@@ -748,20 +756,37 @@ def main():
                 path = builder(state, step)
                 enforce_target_files({s["target_file"] for s in state["steps"]})
                 rc, out = run_cmd(step["verify"])
+                elapsed = max(0.0, (parse_time(now()) - parse_time(step["attempt_started_at"])).total_seconds())
+                step["duration_seconds"] = round(float(step.get("duration_seconds", 0) or 0) + elapsed, 3)
+                step["attempt_completed_at"] = now()
+                step["verification"] = {"exit_code": rc, "passed": rc == 0, "output_excerpt": safe_response_excerpt(out, 500)}
                 if rc == 0:
                     step["done"] = True
+                    step["status"] = "completed"
+                    step["completed_at"] = now()
                     step["last_error"] = None
-                    state["history"].append({"step": step["id"], "event": "done", "ts": now()})
+                    state["history"].append({"step": step["id"], "event": "done", "duration_seconds": elapsed, "attempt": step["attempts"], "ts": now()})
+                    emit_event("step_completed", state.get("task_id"), step_id=str(step.get("id")), attempt=step["attempts"], duration_seconds=elapsed, verification_exit_code=rc)
                     save_state(state, include_paths=[path])
                     break
+                step["status"] = "retrying"
                 step["last_error"] = out[-1500:]
+                emit_event("step_verification_failed", state.get("task_id"), step_id=str(step.get("id")), attempt=step["attempts"], duration_seconds=elapsed, verification_exit_code=rc, error=safe_response_excerpt(step["last_error"], 500))
             except BudgetExceeded as exc:
+                step["status"] = "blocked"
+                step["attempt_completed_at"] = now()
                 state["status"] = "blocked"
                 state["blocked_reason"] = str(exc)
+                emit_event("step_blocked_by_budget", state.get("task_id"), step_id=str(step.get("id")), attempt=step.get("attempts"), error=safe_response_excerpt(exc, 500))
                 save_state(state)
                 break
             except Exception as e:
-                step["last_error"] = str(e)[-1500:]
+                elapsed = max(0.0, (parse_time(now()) - parse_time(step["attempt_started_at"])).total_seconds()) if step.get("attempt_started_at") else 0.0
+                step["duration_seconds"] = round(float(step.get("duration_seconds", 0) or 0) + elapsed, 3)
+                step["attempt_completed_at"] = now()
+                step["status"] = "retrying"
+                step["last_error"] = safe_response_excerpt(e, 1500)
+                emit_event("step_execution_failed", state.get("task_id"), step_id=str(step.get("id")), attempt=step.get("attempts"), duration_seconds=elapsed, error=step["last_error"][:500])
             save_state(state)
         else:
             trigger = replan_trigger(state)
