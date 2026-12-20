@@ -669,8 +669,6 @@ def main():
             raise RuntimeError("resume_blocked task_id does not match persisted state")
         if state.get("status") != "blocked":
             raise RuntimeError("resume_blocked is only allowed for a blocked task")
-        for step in state.get("steps", []):
-            safe_target_path(step.get("target_file"))
         try:
             initialize_workspace(state)
         except WorkspaceError as exc:
@@ -683,6 +681,7 @@ def main():
             state,
             lambda command: run_cmd(command, cwd=WORKSPACE_ROOT),
             file_exists=lambda value: (WORKSPACE_ROOT / value).is_file(),
+            root=WORKSPACE_ROOT,
         )
         emit_event("blocked_state_reconciled", state.get("task_id"), verified_deliverables=recovered)
         print(f"[recovery] verified completed deliverables: {recovered}")
