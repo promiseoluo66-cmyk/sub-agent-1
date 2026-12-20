@@ -20,9 +20,7 @@ class RecoverySafetyTests(unittest.TestCase):
     def test_reconciles_verified_deliverable(self):
         state = self._state()
         verified = reconcile_blocked_state(
-            state,
-            lambda command: (0, "ok"),
-            file_exists=lambda path: True,
+            state, lambda command: (0, "ok"), file_exists=lambda path: True
         )
         self.assertEqual(verified, [1])
         self.assertEqual(state["status"], "in_progress")
@@ -32,9 +30,7 @@ class RecoverySafetyTests(unittest.TestCase):
     def test_resets_missing_or_failing_deliverables(self):
         state = self._state()
         reconcile_blocked_state(
-            state,
-            lambda command: (1, "still failing"),
-            file_exists=lambda path: True,
+            state, lambda command: (1, "still failing"), file_exists=lambda path: True
         )
         step = state["steps"][0]
         self.assertFalse(step["done"])
@@ -42,7 +38,7 @@ class RecoverySafetyTests(unittest.TestCase):
         self.assertEqual(step["last_error"], "still failing")
 
     def test_rejects_windows_and_traversal_paths_before_verification(self):
-        for target in (r"..\\outside.py", r"C:\\outside.py", "src/../../outside.py"):
+        for target in (r"..\outside.py", r"C:\outside.py", "src/../../outside.py"):
             with self.subTest(target=target):
                 state = self._state(target)
                 called = []
@@ -53,6 +49,13 @@ class RecoverySafetyTests(unittest.TestCase):
                         file_exists=lambda path: True,
                     )
                 self.assertEqual(called, [])
+
+    def test_rejects_reserved_worker_paths(self):
+        state = self._state("state.json")
+        with self.assertRaises(ValueError):
+            reconcile_blocked_state(
+                state, lambda command: (0, "ok"), file_exists=lambda path: True
+            )
 
     def test_rejects_non_blocked_state(self):
         state = self._state()
