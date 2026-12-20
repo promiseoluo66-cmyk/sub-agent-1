@@ -146,6 +146,14 @@ def apply_replanned_plan(state, proposed_steps, trigger):
             raise ValueError(f"depends_on for replanned step {item['id']} must be a list")
         item["depends_on"] = [id_map.get(str(dep), str(dep)) for dep in dependencies]
 
+    # Reconnect preserved descendants to replacement steps when their prerequisite
+    # was the failed/replaced step; otherwise the old edge would dangle.
+    for item in preserved:
+        dependencies = item.get("depends_on", [])
+        if not isinstance(dependencies, list):
+            raise ValueError(f"depends_on for preserved step {item.get('id')} must be a list")
+        item["depends_on"] = [id_map.get(str(dep), str(dep)) for dep in dependencies]
+
     candidate_steps = preserved + new_steps
     dependency_graph(candidate_steps)  # Includes preserved/new cross-plan edges.
     state["steps"] = candidate_steps
