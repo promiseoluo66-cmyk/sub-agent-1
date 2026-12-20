@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from r2_workspace import R2Workspace, WorkspaceError
+from r2_workspace import R2Workspace, WorkspaceError, migrate_legacy_checkout
 
 
 class MissingObject(Exception):
@@ -180,6 +180,43 @@ class R2WorkspaceTests(unittest.TestCase):
             client.objects[("test-bucket", workspace.manifest_key)] = json.dumps(manifest).encode("utf-8")
             with self.assertRaisesRegex(WorkspaceError, "path conflicts"):
                 workspace.restore()
+
+    def test_legacy_migration_copies_only_task_project_files(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "checkout"
+            project = root / "final_e2e_acceptance"
+            project.mkdir(parents=True)
+            (project / "task_store.py").write_text("class TaskStore: pass\n", encoding="utf-8")
+            (project / "cli.py").write_text("def main(): pass\n", encoding="utf-8")
+            (root / "README.md").write_text("project contract\n", encoding="utf-8")
+            (root / "state.json").write_text('{"task_id":"not-project-data"}', encoding="utf-8")
+            (root / ".env").write_text("SECRET=hidden", encoding="utf-8")
+            (root / "state").mkdir()
+            (root / "state" / "private.json").write_text("worker state", encoding="utf-8")
+            (root / ".github" / "workflows").mkdir(parents=True)
+            (root / ".github" / "workflows" / "agent.yml").write_text("worker workflow", encoding="utf-8")
+
+            workspace = self.make_workspace(client, Path(temporary) / "workspace")
+            workspace.restore()
+            migrated = migrate_legacy_checkout(
+                workspace,
+                {
+                    "steps": [
+                        {"target_file": "final_e2e_acceptance/cli.py", "context_files": ["README.md"]}
+                    ]
+                },
+                root,
+            )
+            self.assertEqual(migrated, 3)
+            self.assertTrue((workspace.root / "final_e2e_acceptance" / "task_store.py").is_file())
+            self.assertTrue((workspace.root / "final_e2e_acceptance" / "cli.py").is_file())
+            self.assertTrue((workspace.root / "README.md").is_file())
+            self.assertFalse((workspace.root / "state.json").exists())
+            self.assertFalse((workspace.root / "state").exists())
+            self.assertFalse((workspace.root / ".github").exists())
+            self.assertFalse((workspace.root / ".env").exists())
+            workspace.publish()
 
     def test_rejects_unsafe_project_ids(self):
         with tempfile.TemporaryDirectory() as temporary:
