@@ -593,8 +593,14 @@ def emit_report(state):
         os.environ["GITHUB_REPOSITORY"],
         head_sha,
     )
-    artifact_root = write_task_artifacts(state, payload, ".")
-    emit_event("task_report_emitted", state.get("task_id"), status=state.get("status"), artifact_directory=str(artifact_root), report_id=payload.get("report_id"))
+    try:
+        artifact_root = write_task_artifacts(state, payload, ".")
+        emit_event("task_report_emitted", state.get("task_id"), status=state.get("status"), artifact_directory=str(artifact_root), report_id=payload.get("report_id"))
+    except Exception as exc:
+        # Artifact failures must not suppress the authoritative terminal report.
+        payload["diagnostic_artifact_status"] = "failed"
+        payload["diagnostic_artifact_error"] = safe_response_excerpt(exc, 300)
+        emit_event("artifact_bundle_failed", state.get("task_id"), error=safe_response_excerpt(exc, 300))
     set_output("action", "report")
     set_multiline_output("report_payload", json.dumps(payload))
 
