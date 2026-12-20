@@ -60,7 +60,7 @@ client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, max_retries=0, timeo
 PLANNER_SYSTEM = """You are the Planner for a project workspace worker. Return a plan of 1-20 implementation steps.
 Every step must create or update one ordinary deliverable file and include one verification command that exits 0 only when that file is correct. Verification must be a single executable plus arguments; do not use shell pipes, redirects, chaining, substitutions, or other shell syntax. When useful, include optional context_files (relative paths to existing interfaces/contracts) and depends_on (prior step IDs) so the worker can retrieve exact dependencies.
 CRITICAL FILE SAFETY RULES:
-- NEVER set target_file to state.json, state.json.tmp, repo_map.md, done.md, or anything inside .git/.
+- NEVER set target_file to anything inside .git/.
 - NEVER create a step to update state, commit, push, report, dispatch, or modify workflow/secrets/swarm infrastructure. The runtime handles those operations.
 - Do not target worker_loop.py, boss scripts, config.json, or any .github/ path unless the user task explicitly requires that exact file.
 - target_file must be a relative path inside the persistent project workspace for a deliverable explicitly required by the task.
@@ -96,7 +96,7 @@ def parse_time(value):
 
 def safe_target_path(value, root=None):
     normalized = validate_relative_target(value, root or WORKSPACE_ROOT)
-    if normalized in {"state.json", "state.json.tmp", "repo_map.md", "done.md"} or normalized.startswith(".git/"):
+    if normalized.startswith(".git/"):
         raise ValueError(f"target_file is reserved: {normalized}")
     return normalized
 
