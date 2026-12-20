@@ -20,6 +20,7 @@ class ObservabilityTests(unittest.TestCase):
         self.assertNotIn("abc123", serialized)
         self.assertNotIn("secret-value", serialized)
         self.assertIn("[REDACTED]", serialized)
+        self.assertEqual(redact({"token_usage": {"input": 3}}), {"token_usage": {"input": 3}})
 
     def test_step_metrics_include_status_attempts_and_duration(self):
         result = build_step_metrics([
