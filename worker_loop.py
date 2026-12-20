@@ -3,7 +3,10 @@ import os, json, subprocess, shutil, uuid, datetime, sys, re, time
 from pathlib import Path, PurePosixPath
 from openai import OpenAI, APIStatusError
 from worker_recovery import reconcile_blocked_state
-from worker_safety import atomic_write_json, stable_report_id, validate_relative_target
+from worker_safety import atomic_write_json, validate_relative_target
+from worker_reporting import build_report_payload
+from task_state import load_current_state, save_partitioned_state
+from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -97,10 +100,7 @@ def set_multiline_output(key, value):
 
 
 def load_state():
-    if os.path.exists(STATE_PATH):
-        with open(STATE_PATH) as f:
-            return json.load(f)
-    return None
+    return load_current_state(".", STATE_PATH)
 
 def commit_checkpoint(extra_paths=None):
     if os.environ.get("GITHUB_ACTIONS") != "true":
@@ -132,8 +132,10 @@ def state_checkpoint_label():
 def save_state(state, include_paths=None):
     state["last_updated"] = now()
     state["history"] = state.get("history", [])[-30:]
+    task_directory = save_partitioned_state(state, ".")
     atomic_write_json(STATE_PATH, state)
-    commit_checkpoint(include_paths)
+    partition_path = task_directory.relative_to(Path.cwd()).as_posix()
+    commit_checkpoint([partition_path, "state/current.json", *(include_paths or [])])
 
 
 def fresh_state(task, task_id):
@@ -155,7 +157,11 @@ def fresh_state(task, task_id):
         "max_steps_per_run": max_steps_per_run,
         "max_total_steps": 120,
         "total_steps_executed": 0,
-        "token_budget": 3000000,
+        "token_budget": int(os.environ.get("MAX_TOKENS", "3000000")),
+        "max_llm_calls": int(os.environ.get("MAX_LLM_CALLS", "60")),
+        "llm_calls_used": 0,
+        "reserved_tokens": 0,
+        "usage_unavailable": False,
         "started_at": now(),
         "last_updated": now(),
         "blocked_reason": None,
@@ -301,16 +307,19 @@ def planner(state, max_attempts=2):
         content_type = "unknown"
         response_body = ""
         try:
+            messages = [
+                {"role": "system", "content": PLANNER_SYSTEM},
+                {"role": "user", "content": (
+                    prompt if validation_feedback is None else
+                    prompt + "\n\nIMPORTANT: Your previous plan was rejected by deterministic validation. Correct this exact error and return a complete corrected JSON plan. Do not repeat the invalid target or add infrastructure/state steps. Validation error: " + validation_feedback
+                )},
+            ]
+            output_limit, reservation = prepare_llm_call(state, messages, 4096)
+            save_state(state)
             raw = client.chat.completions.with_raw_response.create(
                 model=LLM_MODEL,
-                messages=[
-                    {"role": "system", "content": PLANNER_SYSTEM},
-                    {"role": "user", "content": (
-                        prompt if validation_feedback is None else
-                        prompt + "\n\nIMPORTANT: Your previous plan was rejected by deterministic validation. Correct this exact error and return a complete corrected JSON plan. Do not repeat the invalid target or add infrastructure/state steps. Validation error: " + validation_feedback
-                    )},
-                ],
-                max_tokens=4096,
+                messages=messages,
+                max_tokens=output_limit,
                 temperature=0.2,
             )
             status = raw.status_code
@@ -319,7 +328,7 @@ def planner(state, max_attempts=2):
             response = raw.parse()
 
             usage = response.usage
-            add_usage(state, usage)
+            settle_llm_call(state, reservation, usage)
             save_state(state)
 
             if not response.choices:
@@ -340,6 +349,8 @@ def planner(state, max_attempts=2):
             )
             return steps
 
+        except BudgetExceeded:
+            raise
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
             # Feed deterministic schema/path rejections into the next attempt.
@@ -405,18 +416,21 @@ def builder(state, step, max_attempts=2):
                 "Do not truncate the content. Exact failure: " + validation_feedback
             )
         try:
+            messages = [
+                {"role": "system", "content": BUILDER_SYSTEM},
+                {"role": "user", "content": user_content},
+            ]
+            output_limit, reservation = prepare_llm_call(state, messages, max_tokens)
+            save_state(state)
             raw = client.chat.completions.with_raw_response.create(
                 model=LLM_MODEL,
-                messages=[
-                    {"role": "system", "content": BUILDER_SYSTEM},
-                    {"role": "user", "content": user_content},
-                ],
-                max_tokens=max_tokens,
+                messages=messages,
+                max_tokens=output_limit,
                 temperature=0.2,
             )
             response = raw.parse()
             usage = response.usage
-            add_usage(state, usage)
+            settle_llm_call(state, reservation, usage)
             save_state(state)
 
             if not response.choices:
@@ -478,6 +492,8 @@ def builder(state, step, max_attempts=2):
             )
             return path
 
+        except BudgetExceeded:
+            raise
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
             validation_feedback = safe_response_excerpt(last_error, 1200)
@@ -557,19 +573,18 @@ def enforce_target_files(allowed):
                 )
 
 def emit_report(state):
-    payload = {
-        "agent_id": AGENT_ID,
-        "task_id": state["task_id"],
-        "source_repo": os.environ["GITHUB_REPOSITORY"],
-        "status": state["status"],
-        "steps_done": sum(1 for s in state["steps"] if s["done"]),
-        "steps_total": len(state["steps"]),
-        "summary": state.get("blocked_reason") or ("all done" if state["status"] == "completed" else "finished"),
-        "errors": [state.get("blocked_reason")] if state.get("blocked_reason") else [],
-        "head_sha": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip(),
-        "report_url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}",
-    }
-    payload["report_id"] = stable_report_id(payload)
+    head_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    payload = build_report_payload(
+        state,
+        AGENT_ID,
+        os.environ["GITHUB_REPOSITORY"],
+        head_sha,
+    )
     set_output("action", "report")
     set_multiline_output("report_payload", json.dumps(payload))
 
@@ -718,6 +733,11 @@ def main():
                     save_state(state, include_paths=[path])
                     break
                 step["last_error"] = out[-1500:]
+            except BudgetExceeded as exc:
+                state["status"] = "blocked"
+                state["blocked_reason"] = str(exc)
+                save_state(state)
+                break
             except Exception as e:
                 step["last_error"] = str(e)[-1500:]
             save_state(state)
