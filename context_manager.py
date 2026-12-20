@@ -131,7 +131,7 @@ def select_relevant_files(state, step, root=".", limits=None):
     target_path = Path(root) / target
     target_content = _read_bounded(target_path, limits["max_file_chars"]) or ""
     import_terms = _imports_from_content(target_content)
-    target_terms = _terms(target + " " + step.get("title", "") + " " + state.get("goal", ""))
+    target_terms = _terms(Path(target).stem + " " + step.get("title", "") + " " + state.get("goal", ""))
     target_parent = Path(target).parent
 
     ranked = []
@@ -145,7 +145,7 @@ def select_relevant_files(state, step, root=".", limits=None):
         if basename in import_terms or any(part.lower() in import_terms for part in candidate.parts):
             score += 180
             reason = "imported module"
-        overlap = len(target_terms & _terms(path))
+        overlap = len(target_terms & _terms(candidate.stem))
         score += overlap * 12
         if candidate.parent == target_parent and overlap:
             score += 35
