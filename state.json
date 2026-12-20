@@ -45,8 +45,8 @@
       "target_file": "multi_run_acceptance/README.md",
       "verify": "test -s multi_run_acceptance/README.md && grep -q 'Usage' multi_run_acceptance/README.md && grep -q 'task_store.py' multi_run_acceptance/README.md && python3 -m py_compile multi_run_acceptance/task_store.py multi_run_acceptance/cli.py multi_run_acceptance/test_task_store.py multi_run_acceptance/test_cli.py && python3 -m unittest discover -s multi_run_acceptance -p 'test_*.py'",
       "attempts": 1,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery"
+      "done": true,
+      "last_error": null
     }
   ],
   "max_step_retries": 2,
@@ -58,7 +58,7 @@
   "total_steps_executed": 5,
   "token_budget": 3000000,
   "started_at": "2026-12-20T07:27:12.626629Z",
-  "last_updated": "2026-12-20T08:59:54.479091Z",
+  "last_updated": "2026-12-20T08:59:56.255751Z",
   "blocked_reason": null,
   "history": [
     {
@@ -79,6 +79,11 @@
         3,
         4
       ]
+    },
+    {
+      "step": 5,
+      "event": "done",
+      "ts": "2026-12-20T08:59:56.255733Z"
     }
   ],
   "token_usage": {
