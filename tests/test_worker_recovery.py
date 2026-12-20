@@ -62,18 +62,18 @@ class RecoverySafetyTests(unittest.TestCase):
         state = {
             "status": "blocked",
             "steps": [
-                {"id": "base", "target_file": "src/base.py", "verify": "true",
+                {"id": "base", "target_file": "src/base.py", "verify": "base",
                  "done": True, "attempts": 1},
-                {"id": "child", "target_file": "src/child.py", "verify": "true",
+                {"id": "child", "target_file": "src/child.py", "verify": "child",
                  "depends_on": ["base"], "done": True, "attempts": 2,
                  "verification": {"passed": True}},
-                {"id": "independent", "target_file": "src/other.py", "verify": "true",
+                {"id": "independent", "target_file": "src/other.py", "verify": "independent",
                  "done": True, "attempts": 1},
             ],
             "history": [],
         }
         reconcile_blocked_state(
-            state, lambda command: (1, "base verification failed"),
+            state, lambda command: (1, "base verification failed") if command == "base" else (0, "ok"),
             file_exists=lambda path: True,
         )
         by_id = {step["id"]: step for step in state["steps"]}
