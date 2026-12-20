@@ -191,11 +191,11 @@ def rolling_summary(state, max_chars=6000):
     sections = [
         "PROJECT GOAL: " + str(state.get("goal", "")),
         "PROJECT STATUS: " + str(state.get("status", "unknown")),
-        "COMPLETED WORK:\\n" + ("\\n".join("- " + item for item in completed[-30:]) or "- None yet"),
-        "REMAINING WORK:\\n" + ("\\n".join("- " + item for item in pending[:30]) or "- None"),
-        "PERSISTED DECISIONS:\\n" + ("\\n".join("- " + str(item) for item in decisions[-12:]) or "- None recorded"),
+        "COMPLETED WORK:\n" + ("\n".join("- " + item for item in completed[-30:]) or "- None yet"),
+        "REMAINING WORK:\n" + ("\n".join("- " + item for item in pending[:30]) or "- None"),
+        "PERSISTED DECISIONS:\n" + ("\n".join("- " + str(item) for item in decisions[-12:]) or "- None recorded"),
     ]
-    summary = "\\n\\n".join(sections)
+    summary = "\n\n".join(sections)
     return summary[-max_chars:] if len(summary) > max_chars else summary
 
 
