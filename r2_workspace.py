@@ -65,6 +65,24 @@ def is_reserved_workspace_path(value):
     return any(part in EXCLUDED_PARTS for part in pure.parts) or is_sensitive_project_path(value)
 
 
+def validate_workspace_changes(before_snapshot, after_snapshot, allowed_paths):
+    """Reject any workspace file changes outside the task's planned deliverables."""
+    before_snapshot = before_snapshot if isinstance(before_snapshot, dict) else {}
+    after_snapshot = after_snapshot if isinstance(after_snapshot, dict) else {}
+    allowed = set(allowed_paths)
+    changed = {
+        path for path in set(before_snapshot) | set(after_snapshot)
+        if before_snapshot.get(path) != after_snapshot.get(path)
+    }
+    unexpected = sorted(changed - allowed)
+    if unexpected:
+        raise WorkspaceError(
+            "Builder or verification changed files outside planned deliverables: "
+            + ", ".join(unexpected[:20])
+        )
+    return changed
+
+
 def _safe_relative_path(value):
     if not isinstance(value, str) or not value or "\x00" in value or "\\" in value:
         raise WorkspaceError("workspace manifest contains an invalid file path")
