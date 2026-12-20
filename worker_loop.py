@@ -9,6 +9,7 @@ from task_state import load_current_state, save_partitioned_state
 from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
 from context_manager import build_planner_context, build_step_context
 from coherence_checker import check_coherence
+from replanner import replan_trigger, apply_replanned_plan
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -158,6 +159,9 @@ def fresh_state(task, task_id):
         "max_total_hours": 12,
         "max_steps_per_run": max_steps_per_run,
         "max_total_steps": 120,
+        "plan_version": 1,
+        "replan_count": 0,
+        "max_replans": int(os.environ.get("MAX_REPLANS", "2")),
         "total_steps_executed": 0,
         "token_budget": int(os.environ.get("MAX_TOKENS", "3000000")),
         "max_llm_calls": int(os.environ.get("MAX_LLM_CALLS", "60")),
@@ -284,6 +288,16 @@ def safe_response_excerpt(value, limit=1000):
 def planner(state, max_attempts=2):
     state["done_commands"] = done_commands()
     prompt = build_planner_context(state)
+    replan_context = state.get("replan_context")
+    if isinstance(replan_context, dict):
+        prompt += (
+            "\n\nREPLANNING REQUIRED: This is plan revision "
+            + str(int(state.get("plan_version", 1)) + 1)
+            + ". Preserve all previously completed work. Address this failure without repeating "
+            "the failed approach. Trigger details: "
+            + json.dumps(replan_context, ensure_ascii=False, sort_keys=True)
+            + ". Return only the new unfinished implementation steps."
+        )
     validation_feedback = None
     last_error = "unknown Planner error"
 
@@ -728,6 +742,31 @@ def main():
                 step["last_error"] = str(e)[-1500:]
             save_state(state)
         else:
+            trigger = replan_trigger(state)
+            if trigger:
+                try:
+                    state["replan_context"] = trigger
+                    revised_steps = planner(state, max_attempts=2)
+                    apply_replanned_plan(state, revised_steps, trigger)
+                    state.pop("replan_context", None)
+                    save_state(state)
+                    print(f"[replanner] accepted plan_version={state['plan_version']} trigger={trigger['kind']}")
+                except BudgetExceeded as exc:
+                    state["status"] = "blocked"
+                    state["blocked_reason"] = str(exc)
+                    save_state(state)
+                    break
+                except Exception as exc:
+                    state["status"] = "blocked"
+                    state["blocked_reason"] = f"Re-planner failed: {safe_response_excerpt(exc, 400)}"
+                    state.setdefault("history", []).append({
+                        "event": "replan_failed", "trigger": trigger, "reason": state["blocked_reason"], "ts": now()
+                    })
+                    state.pop("replan_context", None)
+                    save_state(state)
+                    break
+                # The revised plan is checkpointed; execute it in the next bounded relay.
+                break
             state["status"] = "blocked"
             state["blocked_reason"] = f"step {step['id']} failed: {step.get('last_error','')[:200]}"
             save_state(state)
@@ -758,11 +797,30 @@ def main():
                 "ts": now(),
             })
             if not coherence["passed"]:
-                codes = sorted({item["code"] for item in coherence["findings"] if item["severity"] == "error"})
-                state["status"] = "blocked"
-                state["blocked_reason"] = (
-                    "Coherence check failed: " + ", ".join(codes[:12])
-                )[:500]
+                trigger = replan_trigger(state)
+                if trigger:
+                    try:
+                        state["replan_context"] = trigger
+                        revised_steps = planner(state, max_attempts=2)
+                        apply_replanned_plan(state, revised_steps, trigger)
+                        state.pop("replan_context", None)
+                    except BudgetExceeded as exc:
+                        state["status"] = "blocked"
+                        state["blocked_reason"] = str(exc)
+                    except Exception as exc:
+                        state["status"] = "blocked"
+                        state["blocked_reason"] = f"Re-planner failed: {safe_response_excerpt(exc, 400)}"
+                        state.setdefault("history", []).append({
+                            "event": "replan_failed", "trigger": trigger,
+                            "reason": state["blocked_reason"], "ts": now()
+                        })
+                        state.pop("replan_context", None)
+                else:
+                    codes = sorted({item["code"] for item in coherence["findings"] if item["severity"] == "error"})
+                    state["status"] = "blocked"
+                    state["blocked_reason"] = (
+                        "Coherence check failed: " + ", ".join(codes[:12])
+                    )[:500]
             else:
                 state["status"] = "completed"
         save_state(state)
