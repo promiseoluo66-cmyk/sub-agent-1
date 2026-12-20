@@ -52,6 +52,8 @@ jobs:
           TASK_ID: ${{ github.event.client_payload.task_id || inputs.task_id || '' }}
           EVENT: ${{ github.event.action || inputs.event || 'manual' }}
           MAX_STEPS_PER_RUN: "2"
+          MAX_LLM_CALLS: ${{ github.event.client_payload.max_llm_calls || '60' }}
+          MAX_TOKENS: ${{ github.event.client_payload.max_tokens || '3000000' }}
         run: python worker_loop.py
       - name: Commit state (always)
         if: always()
