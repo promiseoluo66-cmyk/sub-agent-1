@@ -9,6 +9,20 @@ from pathlib import Path
 from worker_safety import atomic_write_json
 
 SCHEMA_VERSION = 1
+
+def _migrate_v0_to_v1(document):
+    """Upgrade an unversioned document without changing its data shape."""
+    migrated = dict(document)
+    migrated["schema_version"] = 1
+    return migrated
+
+
+# Each key is the source schema version; each function returns the next version.
+SCHEMA_MIGRATIONS = {
+    0: _migrate_v0_to_v1,
+}
+
+
 TASK_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 MUTABLE_STEP_FIELDS = {"attempts", "done", "last_error", "started_at", "completed_at", "result", "status", "last_output", "verification"}
 
@@ -24,16 +38,38 @@ def _task_directory(task_id, root):
     return destination
 
 
-def _read_json(path):
-    """Read and validate one versioned JSON state document."""
-    with Path(path).open("r", encoding="utf-8") as stream:
-        value = json.load(stream)
+def migrate_document(value, path="<memory>"):
+    """Apply registered schema migrations and reject unknown/future versions."""
     if not isinstance(value, dict):
         raise ValueError(f"state document must be an object: {path}")
-    version = value.get("schema_version")
-    if version != SCHEMA_VERSION:
-        raise ValueError(f"unsupported state schema version {version!r} in {path}")
-    return value
+    version = value.get("schema_version", 0)
+    if type(version) is not int or version < 0:
+        raise ValueError(f"invalid state schema version {version!r} in {path}")
+    if version > SCHEMA_VERSION:
+        raise ValueError(f"unsupported future state schema version {version!r} in {path}")
+
+    migrated = dict(value)
+    while version < SCHEMA_VERSION:
+        migration = SCHEMA_MIGRATIONS.get(version)
+        if migration is None:
+            raise ValueError(f"no migration registered from schema version {version} in {path}")
+        migrated = migration(migrated)
+        next_version = migrated.get("schema_version")
+        if type(next_version) is not int or next_version != version + 1:
+            raise ValueError(f"invalid migration result for schema version {version} in {path}")
+        version = next_version
+    return migrated
+
+
+def _read_json(path):
+    """Read a state document, migrate older schemas, and persist upgrades atomically."""
+    path = Path(path)
+    with path.open("r", encoding="utf-8") as stream:
+        value = json.load(stream)
+    migrated = migrate_document(value, path)
+    if migrated != value:
+        atomic_write_json(path, migrated)
+    return migrated
 
 
 def _append_history(path, events):
