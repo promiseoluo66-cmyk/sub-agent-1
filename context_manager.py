@@ -49,6 +49,10 @@ def _safe_relative(path):
     normalized = candidate.as_posix()
     if not normalized or normalized == ".":
         return None
+    if any(part in EXCLUDED_DIRS or part.startswith(".") for part in candidate.parts):
+        return None
+    if candidate.name.lower() in {".env", ".env.local", "state.json", "credentials.json"}:
+        return None
     return normalized
 
 
@@ -172,35 +176,27 @@ def select_relevant_files(state, step, root=".", limits=None):
 
 
 def rolling_summary(state, max_chars=6000):
-    """Build a deterministic compact project summary from persisted task state."""
-    existing = state.get("context_summary")
-    if isinstance(existing, str) and existing.strip():
-        base = existing.strip()
-    else:
-        base = (
-            "PROJECT GOAL: " + str(state.get("goal", "")) + "\n"
-            "PROJECT STATUS: " + str(state.get("status", "unknown"))
-        )
+    """Build a deterministic compact summary from current persisted project state."""
     completed = []
+    pending = []
     for step in state.get("steps", []):
-        if step.get("done"):
-            completed.append(
-                f"- Step {step.get('id')}: {step.get('title', '')} "
-                f"(file: {step.get('target_file', '')})"
-            )
-    pending = [
-        f"- Step {step.get('id')}: {step.get('title', '')}"
-        for step in state.get("steps", []) if not step.get("done")
-    ]
+        item = (
+            f"Step {step.get('id')}: {step.get('title', '')} "
+            f"(file: {step.get('target_file', '')})"
+        )
+        (completed if step.get("done") else pending).append(item)
+    decisions = state.get("context_decisions", [])
+    if not isinstance(decisions, list):
+        decisions = []
     sections = [
-        base,
-        "COMPLETED WORK:\n" + ("\n".join(completed[-30:]) or "- None yet"),
-        "REMAINING WORK:\n" + ("\n".join(pending[:30]) or "- None"),
+        "PROJECT GOAL: " + str(state.get("goal", "")),
+        "PROJECT STATUS: " + str(state.get("status", "unknown")),
+        "COMPLETED WORK:\\n" + ("\\n".join("- " + item for item in completed[-30:]) or "- None yet"),
+        "REMAINING WORK:\\n" + ("\\n".join("- " + item for item in pending[:30]) or "- None"),
+        "PERSISTED DECISIONS:\\n" + ("\\n".join("- " + str(item) for item in decisions[-12:]) or "- None recorded"),
     ]
-    summary = "\n\n".join(sections)
-    if len(summary) > max_chars:
-        summary = summary[-max_chars:]
-    return summary
+    summary = "\\n\\n".join(sections)
+    return summary[-max_chars:] if len(summary) > max_chars else summary
 
 
 def relevant_history(state, step, max_events=8):
@@ -258,7 +254,7 @@ def build_step_context(state, step, root="."):
         encoded = json.dumps(payload, ensure_ascii=False)
     if len(encoded) > limits["max_context_chars"]:
         raise ValueError("minimum Builder context exceeds max_context_chars")
-    estimated = estimate_message_tokens([{"role": "user", "content": encoded}])
+    estimated = estimate_message_tokens([{"role": "user", "content": encoded}]) + 800
     if estimated > limits["max_context_tokens"]:
         raise ValueError(
             f"Builder context requires approximately {estimated} tokens; "
@@ -282,6 +278,7 @@ def build_planner_context(state, root="."):
     payload = {
         "goal": state.get("goal", ""),
         "project_summary": summary,
+        "completed_commands": state.get("done_commands", [])[:30],
         "repository_file_inventory": inventory,
         "planner_output_contract": {
             "steps": "1-20 implementation steps",
@@ -301,7 +298,7 @@ def build_planner_context(state, root="."):
         payload["repository_file_inventory"] = inventory[:80]
         payload["project_summary"] = summary[-2000:]
         encoded = json.dumps(payload, ensure_ascii=False)
-    estimated = estimate_message_tokens([{"role": "user", "content": encoded}])
+    estimated = estimate_message_tokens([{"role": "user", "content": encoded}]) + 800
     if len(encoded) > limits["max_context_chars"] or estimated > limits["max_context_tokens"]:
         raise ValueError("Planner context exceeds configured context budget")
     state["context_summary"] = summary
