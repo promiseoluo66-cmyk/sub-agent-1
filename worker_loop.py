@@ -2,6 +2,7 @@
 import os, json, subprocess, shutil, uuid, datetime, sys, re, time
 from pathlib import Path, PurePosixPath
 from openai import OpenAI, APIStatusError
+from worker_recovery import reconcile_blocked_state
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -636,8 +637,22 @@ def main():
             save_state(state)
             emit_report(state)
             return
+    elif EVENT == "resume_blocked":
+        if not state:
+            raise RuntimeError("resume_blocked received but no persisted state.json exists")
+        if not TASK_ID or TASK_ID != state.get("task_id"):
+            raise RuntimeError("resume_blocked task_id does not match persisted state")
+        if state.get("status") != "blocked":
+            raise RuntimeError("resume_blocked is only allowed for a blocked task")
+        for step in state.get("steps", []):
+            safe_target_path(step.get("target_file"))
+        recovered = reconcile_blocked_state(state, run_cmd)
+        print(f"[recovery] verified completed deliverables: {recovered}")
+        save_state(state)
     else:
-        raise RuntimeError(f"unsupported workflow event {EVENT!r}; use run_task or continue_loop")
+        raise RuntimeError(
+            f"unsupported workflow event {EVENT!r}; use run_task, continue_loop, or resume_blocked"
+        )
 
     if state["status"] in ("completed", "blocked"):
         emit_report(state)

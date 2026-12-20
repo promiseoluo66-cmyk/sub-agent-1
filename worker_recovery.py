@@ -1,0 +1,59 @@
+"""Safe reconciliation of persisted blocked worker tasks before resuming them."""
+
+from pathlib import Path, PurePosixPath
+
+
+def reconcile_blocked_state(state, verify_command, file_exists=None):
+    """Re-verify existing deliverables and make only verified steps resumable.
+
+    verify_command receives a persisted shell verification command and returns
+    (return_code, output). Missing or failing deliverables remain pending and
+    have their retry counter reset so the normal worker loop can repair them.
+    """
+    if not isinstance(state, dict) or state.get("status") != "blocked":
+        raise ValueError("only a blocked task can be reconciled")
+    steps = state.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise ValueError("blocked task has no persisted implementation steps")
+
+    exists = file_exists or (lambda value: Path(value).is_file())
+    verified = []
+    for step in steps:
+        if not isinstance(step, dict):
+            raise ValueError("persisted task contains an invalid step")
+        target = step.get("target_file")
+        if not isinstance(target, str) or not target.strip():
+            raise ValueError("persisted step is missing target_file")
+        path = PurePosixPath(target)
+        if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+            raise ValueError("persisted step contains an unsafe target_file")
+        command = step.get("verify")
+        if not isinstance(command, str) or not command.strip():
+            raise ValueError("persisted step is missing its verification command")
+
+        if not exists(target):
+            step["done"] = False
+            step["attempts"] = 0
+            step["last_error"] = "deliverable missing during blocked-task recovery"
+            continue
+
+        try:
+            return_code, output = verify_command(command)
+        except Exception as exc:
+            return_code, output = 1, str(exc)
+        if return_code == 0:
+            step["done"] = True
+            step["last_error"] = None
+            verified.append(step.get("id"))
+        else:
+            step["done"] = False
+            step["attempts"] = 0
+            step["last_error"] = str(output)[-1500:]
+
+    state["status"] = "in_progress"
+    state["blocked_reason"] = None
+    state.setdefault("history", []).append({
+        "event": "blocked_task_reconciled",
+        "verified_steps": verified,
+    })
+    return verified
