@@ -94,7 +94,7 @@ class R2WorkspaceTests(unittest.TestCase):
             workspace.publish()
             manifest = json.loads(client.objects[("test-bucket", workspace.manifest_key)].decode("utf-8"))
             self.assertNotIn(".env", manifest["files"])
-            self.assertNotIn(".env.example", manifest["files"])
+            self.assertIn(".env.example", manifest["files"])
             self.assertIn("app.py", manifest["files"])
 
     def test_restore_rejects_traversal_manifest_before_writing(self):
