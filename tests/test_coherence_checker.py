@@ -49,6 +49,24 @@ class CoherenceCheckerTests(unittest.TestCase):
         ]), self.root)
         self.assertIn("MISSING_IMPORTED_SYMBOL", {x["code"] for x in report["findings"]})
 
+    def test_javascript_named_import_must_be_exported(self):
+        self.write("web/models.js", "export const User = {};\\n")
+        self.write("web/app.js", "import { Missing } from './models.js';\\n")
+        report = check_coherence(self.state([
+            {"id": 1, "target_file": "web/models.js", "done": True},
+            {"id": 2, "target_file": "web/app.js", "done": True},
+        ]), self.root)
+        self.assertIn("MISSING_EXPORTED_SYMBOL", {x["code"] for x in report["findings"]})
+
+    def test_dependency_cycle_is_reported(self):
+        self.write("src/a.py", "VALUE = 1\\n")
+        self.write("src/b.py", "VALUE = 2\\n")
+        report = check_coherence(self.state([
+            {"id": 1, "target_file": "src/a.py", "done": True, "depends_on": [2]},
+            {"id": 2, "target_file": "src/b.py", "done": True, "depends_on": [1]},
+        ]), self.root)
+        self.assertIn("CYCLIC_DEPENDENCY", {x["code"] for x in report["findings"]})
+
     def test_javascript_relative_import_must_resolve(self):
         self.write("web/app.js", "import { run } from './missing.js';\nrun();\n")
         report = check_coherence(self.state([
