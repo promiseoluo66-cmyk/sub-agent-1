@@ -166,6 +166,29 @@ class ContextManagementTests(unittest.TestCase):
         self.assertIn("Build service", next_context["project_summary"])
         self.assertEqual(restored["context_metrics"]["last_step_id"], 2)
 
+    def test_existing_target_content_is_explicitly_supplied_to_builder(self):
+        state = self.base_state()
+        payload = json.loads(build_step_context(state, state["steps"][1], self.root))
+        self.assertEqual(
+            payload["existing_target_content"],
+            (self.root / "src" / "service.py").read_text(encoding="utf-8"),
+        )
+
+    def test_symlinked_parent_cannot_read_outside_repository(self):
+        outside = Path(self.temp.name).parent / (self.root.name + "-outside")
+        outside.mkdir(exist_ok=True)
+        secret = outside / "secret.py"
+        secret.write_text("SECRET = 'outside'\n", encoding="utf-8")
+        try:
+            (self.root / "linked").symlink_to(outside, target_is_directory=True)
+            state = self.base_state()
+            state["steps"][1]["context_files"] = ["linked/secret.py"]
+            files = select_relevant_files(state, state["steps"][1], self.root)
+            self.assertNotIn("linked/secret.py", {item["path"] for item in files})
+        finally:
+            secret.unlink(missing_ok=True)
+            outside.rmdir()
+
     def test_file_content_and_inventory_limits_are_enforced(self):
         state = self.base_state(context_limits={
             "max_context_tokens": 12000, "max_context_chars": 48000,
