@@ -104,7 +104,7 @@ def parse_time(value):
 
 def safe_target_path(value, root=None):
     normalized = validate_relative_target(value, root or WORKSPACE_ROOT)
-    if normalized.startswith(".git/") or is_sensitive_project_path(normalized):
+    if normalized == ".git" or normalized.startswith(".git/") or is_sensitive_project_path(normalized):
         raise ValueError(f"target_file is reserved or sensitive: {normalized}")
     return normalized
 
