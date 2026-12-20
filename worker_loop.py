@@ -14,7 +14,7 @@ from replanner import replan_trigger, apply_replanned_plan
 from dependency_recovery import order_steps
 from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
-from r2_workspace import R2Workspace, WorkspaceError, is_sensitive_project_path
+from r2_workspace import R2Workspace, WorkspaceError, is_sensitive_project_path, migrate_legacy_checkout
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -36,6 +36,7 @@ def initialize_workspace(state):
     """Restore the project snapshot from R2 before planning, building, or recovery."""
     global WORKSPACE_ROOT, PROJECT_WORKSPACE
     persisted_project_id = state.get("project_id")
+    legacy_task_state = not persisted_project_id
     if persisted_project_id and PROJECT_ID and persisted_project_id != PROJECT_ID:
         raise WorkspaceError("dispatched project_id does not match the persisted task project")
     project_id = persisted_project_id or PROJECT_ID or state.get("task_id")
@@ -50,6 +51,12 @@ def initialize_workspace(state):
     workspace_path = runner_temp / "agent-project-workspaces" / f"{project_id}-{state['task_id']}"
     workspace = R2Workspace.from_env(project_id, workspace_path)
     restored_files = workspace.restore()
+    migrated_files = 0
+    if legacy_task_state and restored_files == 0:
+        migrated_files = migrate_legacy_checkout(workspace, state, Path.cwd())
+        if migrated_files:
+            workspace.publish()
+            emit_event("legacy_project_files_migrated", state.get("task_id"), project_id=project_id, files_migrated=migrated_files)
     WORKSPACE_ROOT = workspace_path.resolve()
     PROJECT_WORKSPACE = workspace
     emit_event("project_workspace_restored", state.get("task_id"), project_id=project_id, files_restored=restored_files, backend="cloudflare_r2")
