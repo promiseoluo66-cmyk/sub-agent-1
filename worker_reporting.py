@@ -37,7 +37,6 @@ def build_report_payload(state, agent_id, source_repo, head_sha):
         "agent_id": str(agent_id),
         "task_id": state["task_id"],
         "project_id": state.get("project_id"),
-        "workspace_backend": "cloudflare_r2",
         "source_repo": str(source_repo),
         "status": status,
         "steps_done": metrics["steps_done"],
@@ -62,6 +61,8 @@ def build_report_payload(state, agent_id, source_repo, head_sha):
             "verification_status": (state.get("verification_report") or {}).get("status"),
         },
     }
+    if state.get("workspace_backend") in {"cloudflare_r2", "unavailable"}:
+        payload["workspace_backend"] = state["workspace_backend"]
     payload = redact(payload)
     payload["report_id"] = stable_report_id(payload)
     return payload
