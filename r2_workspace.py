@@ -180,7 +180,7 @@ class R2Workspace:
             for name in sorted(names):
                 path = base / name
                 relative = path.relative_to(self.root).as_posix()
-                if name in EXCLUDED_NAMES or name.startswith(".env."):
+                if name in EXCLUDED_NAMES or (name.startswith(".env.") and name not in {".env.example", ".env.sample", ".env.template"}):
                     continue
                 if path.is_symlink() or not path.is_file():
                     raise WorkspaceError(f"workspace contains a non-regular file: {relative}")
@@ -195,6 +195,13 @@ class R2Workspace:
                 if len(files) > MAX_FILES:
                     raise WorkspaceError(f"workspace exceeds {MAX_FILES} files")
         return files
+
+    def local_snapshot(self):
+        """Return hashes for all current regular workspace files."""
+        snapshot = {}
+        for relative, path in self._local_files().items():
+            snapshot[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
+        return snapshot
 
     def publish(self):
         """Upload immutable content objects, then atomically publish the new manifest."""
