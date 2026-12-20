@@ -37,10 +37,10 @@ class ExecutionHardeningTests(unittest.TestCase):
 
     def test_command_runs_without_shell_and_returns_output(self):
         code, output = run_isolated_command(
-            sys.executable + ' -c "print(\\'isolated-ok\\')"', 5
+            sys.executable + ' -c "print(42)"', 5
         )
         self.assertEqual(code, 0)
-        self.assertIn("isolated-ok", output)
+        self.assertIn("42", output)
 
     def test_shell_operators_are_rejected(self):
         with self.assertRaises(ValueError):
@@ -50,7 +50,7 @@ class ExecutionHardeningTests(unittest.TestCase):
         os.environ["LLM_API_KEY"] = "must-not-leak"
         try:
             command = (
-                sys.executable + ' -c "import os; print(os.getenv(\\'LLM_API_KEY\\', \\'missing\\'))"'
+                sys.executable + ' -c "import os; print(os.getenv(chr(76)+chr(76)+chr(77)+chr(95)+chr(65)+chr(80)+chr(73)+chr(95)+chr(75)+chr(69)+chr(89), chr(109)+chr(105)+chr(115)+chr(115)+chr(105)+chr(110)+chr(103)))"'
             )
             code, output = run_isolated_command(command, 5)
             self.assertEqual(code, 0)
