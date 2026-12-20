@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from worker_safety import atomic_write_json, stable_report_id, validate_relative_target
+from worker_safety import atomic_write_json, atomic_write_text, stable_report_id, validate_relative_target
 
 
 class WorkerSafetyTests(unittest.TestCase):
@@ -58,6 +58,22 @@ class WorkerSafetyTests(unittest.TestCase):
                 {"status": "completed"},
             )
             self.assertEqual(list(Path(root).glob("*.tmp")), [])
+
+    def test_atomic_text_write_replaces_complete_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(atomic_write_text("src/output.txt", "complete\\n", root), "src/output.txt")
+            self.assertEqual((Path(root) / "src/output.txt").read_text(encoding="utf-8"), "complete\\n")
+            self.assertEqual(list((Path(root) / "src").glob("*.tmp")), [])
+
+    def test_atomic_text_write_rejects_symlink_escape(self):
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as outside:
+            link = Path(root) / "linked"
+            try:
+                link.symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks unavailable")
+            with self.assertRaises(ValueError):
+                atomic_write_text("linked/payload.txt", "unsafe", root)
 
     def test_report_id_is_stable_and_ignores_commit_sha(self):
         payload = {
