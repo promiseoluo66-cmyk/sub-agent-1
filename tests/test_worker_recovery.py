@@ -63,7 +63,8 @@ class RecoverySafetyTests(unittest.TestCase):
             "status": "blocked",
             "steps": [
                 {"id": "base", "target_file": "src/base.py", "verify": "base",
-                 "done": True, "attempts": 1},
+                 "done": True, "attempts": 1, "verification": {"passed": True},
+                 "result": "stale"},
                 {"id": "child", "target_file": "src/child.py", "verify": "child",
                  "depends_on": ["base"], "done": True, "attempts": 2,
                  "verification": {"passed": True}},
@@ -78,6 +79,8 @@ class RecoverySafetyTests(unittest.TestCase):
         )
         by_id = {step["id"]: step for step in state["steps"]}
         self.assertFalse(by_id["base"]["done"])
+        self.assertNotIn("verification", by_id["base"])
+        self.assertNotIn("result", by_id["base"])
         self.assertFalse(by_id["child"]["done"])
         self.assertEqual(by_id["child"]["attempts"], 0)
         self.assertNotIn("verification", by_id["child"])
