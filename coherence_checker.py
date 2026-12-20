@@ -31,7 +31,13 @@ def _safe_path(value):
 
 def _inside(root, relative):
     base = Path(root).resolve()
-    candidate = (base / relative).resolve(strict=False)
+    lexical = base / relative
+    current = base
+    for part in PurePosixPath(relative).parts:
+        current = current / part
+        if current.is_symlink():
+            return None
+    candidate = lexical.resolve(strict=False)
     try:
         candidate.relative_to(base)
     except ValueError:
