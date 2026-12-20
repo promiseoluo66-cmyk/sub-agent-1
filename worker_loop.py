@@ -408,7 +408,7 @@ def builder(state, step, max_attempts=2):
         user_content = context
         if validation_feedback:
             user_content += (
-                "\\n\\nCORRECTION REQUIRED: Your previous response could not be accepted. "
+                "\n\nCORRECTION REQUIRED: Your previous response could not be accepted. "
                 "Return the complete corrected JSON object for the same target file. "
                 "Do not truncate the content. Exact failure: " + validation_feedback
             )
