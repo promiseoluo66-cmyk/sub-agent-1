@@ -65,3 +65,40 @@ def stable_report_id(payload):
     }
     canonical = json.dumps(identity, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def atomic_write_text(path, content, root=None):
+    """Atomically write UTF-8 deliverables after repository-boundary validation."""
+    if not isinstance(content, str):
+        raise TypeError("deliverable content must be text")
+    base = Path(root or Path.cwd()).resolve()
+    relative = validate_relative_target(str(path), base)
+    destination = (base / relative).resolve()
+    if destination == base or base not in destination.parents:
+        raise ValueError(f"deliverable path escapes repository: {relative}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    # Re-resolve after directory creation to reject a symlink introduced in the path.
+    destination = (base / relative).resolve()
+    if destination == base or base not in destination.parents:
+        raise ValueError(f"deliverable path escapes repository: {relative}")
+    fd, temporary = tempfile.mkstemp(
+        prefix=f".{destination.name}.", suffix=".tmp", dir=str(destination.parent)
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, destination)
+        try:
+            directory_fd = os.open(str(destination.parent), os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except OSError:
+            pass
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+    return relative
