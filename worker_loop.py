@@ -491,6 +491,8 @@ def builder(state, step, max_attempts=2):
             )
             return path
 
+        except BudgetExceeded:
+            raise
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
             validation_feedback = safe_response_excerpt(last_error, 1200)
@@ -731,6 +733,11 @@ def main():
                     save_state(state, include_paths=[path])
                     break
                 step["last_error"] = out[-1500:]
+            except BudgetExceeded as exc:
+                state["status"] = "blocked"
+                state["blocked_reason"] = str(exc)
+                save_state(state)
+                break
             except Exception as e:
                 step["last_error"] = str(e)[-1500:]
             save_state(state)
