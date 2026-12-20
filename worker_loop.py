@@ -5,6 +5,7 @@ from openai import OpenAI, APIStatusError
 from worker_recovery import reconcile_blocked_state
 from worker_safety import atomic_write_json, stable_report_id, validate_relative_target
 from task_state import load_current_state, save_partitioned_state
+from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -155,7 +156,11 @@ def fresh_state(task, task_id):
         "max_steps_per_run": max_steps_per_run,
         "max_total_steps": 120,
         "total_steps_executed": 0,
-        "token_budget": 3000000,
+        "token_budget": int(os.environ.get("MAX_TOKENS", "3000000")),
+        "max_llm_calls": int(os.environ.get("MAX_LLM_CALLS", "60")),
+        "llm_calls_used": 0,
+        "reserved_tokens": 0,
+        "usage_unavailable": False,
         "started_at": now(),
         "last_updated": now(),
         "blocked_reason": None,
@@ -301,16 +306,19 @@ def planner(state, max_attempts=2):
         content_type = "unknown"
         response_body = ""
         try:
+            messages = [
+                {"role": "system", "content": PLANNER_SYSTEM},
+                {"role": "user", "content": (
+                    prompt if validation_feedback is None else
+                    prompt + "\n\nIMPORTANT: Your previous plan was rejected by deterministic validation. Correct this exact error and return a complete corrected JSON plan. Do not repeat the invalid target or add infrastructure/state steps. Validation error: " + validation_feedback
+                )},
+            ]
+            output_limit, reservation = prepare_llm_call(state, messages, 4096)
+            save_state(state)
             raw = client.chat.completions.with_raw_response.create(
                 model=LLM_MODEL,
-                messages=[
-                    {"role": "system", "content": PLANNER_SYSTEM},
-                    {"role": "user", "content": (
-                        prompt if validation_feedback is None else
-                        prompt + "\n\nIMPORTANT: Your previous plan was rejected by deterministic validation. Correct this exact error and return a complete corrected JSON plan. Do not repeat the invalid target or add infrastructure/state steps. Validation error: " + validation_feedback
-                    )},
-                ],
-                max_tokens=4096,
+                messages=messages,
+                max_tokens=output_limit,
                 temperature=0.2,
             )
             status = raw.status_code
@@ -319,7 +327,7 @@ def planner(state, max_attempts=2):
             response = raw.parse()
 
             usage = response.usage
-            add_usage(state, usage)
+            settle_llm_call(state, reservation, usage)
             save_state(state)
 
             if not response.choices:
@@ -340,6 +348,8 @@ def planner(state, max_attempts=2):
             )
             return steps
 
+        except BudgetExceeded:
+            raise
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
             # Feed deterministic schema/path rejections into the next attempt.
@@ -405,18 +415,21 @@ def builder(state, step, max_attempts=2):
                 "Do not truncate the content. Exact failure: " + validation_feedback
             )
         try:
+            messages = [
+                {"role": "system", "content": BUILDER_SYSTEM},
+                {"role": "user", "content": user_content},
+            ]
+            output_limit, reservation = prepare_llm_call(state, messages, max_tokens)
+            save_state(state)
             raw = client.chat.completions.with_raw_response.create(
                 model=LLM_MODEL,
-                messages=[
-                    {"role": "system", "content": BUILDER_SYSTEM},
-                    {"role": "user", "content": user_content},
-                ],
-                max_tokens=max_tokens,
+                messages=messages,
+                max_tokens=output_limit,
                 temperature=0.2,
             )
             response = raw.parse()
             usage = response.usage
-            add_usage(state, usage)
+            settle_llm_call(state, reservation, usage)
             save_state(state)
 
             if not response.choices:
