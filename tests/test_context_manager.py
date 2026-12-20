@@ -132,6 +132,10 @@ class ContextManagementTests(unittest.TestCase):
         payload = json.loads(build_planner_context(state, self.root))
         self.assertIn("src/service.py", payload["repository_file_inventory"])
         self.assertEqual(payload["completed_commands"], ["python -m unittest"])
+        self.assertTrue(any(
+            item["path"] == "README.md" and "Existing public interfaces" in item["content"]
+            for item in payload["project_overview_files"]
+        ))
 
     def test_path_traversal_and_protected_paths_are_not_selected(self):
         state = self.base_state()
