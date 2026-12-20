@@ -82,7 +82,7 @@ class R2WorkspaceTests(unittest.TestCase):
             manifest = json.loads(client.objects[("test-bucket", workspace.manifest_key)].decode("utf-8"))
             self.assertEqual(manifest["files"], {})
 
-    def test_protected_environment_files_are_never_uploaded(self):
+    def test_sensitive_environment_files_block_publication_but_safe_templates_are_allowed(self):
         client = FakeS3()
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary) / "workspace"
@@ -91,11 +91,23 @@ class R2WorkspaceTests(unittest.TestCase):
             (root / ".env.example").write_text("PUBLIC=value", encoding="utf-8")
             (root / "app.py").write_text("print('ok')", encoding="utf-8")
             workspace = self.make_workspace(client, root)
+            with self.assertRaisesRegex(WorkspaceError, "sensitive file"):
+                workspace.publish()
+            self.assertNotIn(("test-bucket", workspace.manifest_key), client.objects)
+            (root / ".env").unlink()
             workspace.publish()
             manifest = json.loads(client.objects[("test-bucket", workspace.manifest_key)].decode("utf-8"))
-            self.assertNotIn(".env", manifest["files"])
             self.assertIn(".env.example", manifest["files"])
             self.assertIn("app.py", manifest["files"])
+
+    def test_private_key_files_are_rejected(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
+            root.mkdir()
+            (root / "server.pem").write_text("PRIVATE KEY", encoding="utf-8")
+            with self.assertRaisesRegex(WorkspaceError, "sensitive file"):
+                self.make_workspace(client, root).publish()
 
     def test_restore_rejects_traversal_manifest_before_writing(self):
         client = FakeS3()
