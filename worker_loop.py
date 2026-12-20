@@ -24,7 +24,7 @@ STATE_PATH = "state.json"
 client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL)
 
 PLANNER_SYSTEM = """You are the Planner for a repository worker. Return a plan of 1-20 implementation steps.
-Every step must create or update one ordinary deliverable file and include a shell verify command that exits 0 only when that file is correct.
+Every step must create or update one ordinary deliverable file and include a shell verify command that exits 0 only when that file is correct. When useful, include optional context_files (relative paths to existing interfaces/contracts) and depends_on (prior step IDs) so the worker can retrieve exact dependencies.
 CRITICAL FILE SAFETY RULES:
 - NEVER set target_file to state.json, state.json.tmp, repo_map.md, done.md, or anything inside .git/.
 - NEVER create a step to update state, commit, push, report, dispatch, or modify workflow/secrets/swarm infrastructure. The runtime handles those operations.
@@ -45,7 +45,7 @@ The content must be valid, executable source for the target file's language.
 For Python files, ensure all strings, quotes, brackets, indentation, and syntax are valid.
 If existing_target_content is provided, preserve its working functionality and extend or correct it for this step; do not discard earlier completed work.
 If last_error or validation_error is present, treat it as a required correction: identify the exact cause, fix it, and return the complete corrected file. Do not repeat the invalid content.
-Only create/modify the current step's target file."""
+Use only the supplied relevant_files as source context; preserve their public interfaces and established contracts. The project_summary and recent_relevant_history describe work completed in previous steps and runs. Only create/modify the current step's target file."""
 
 def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
