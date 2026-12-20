@@ -28,6 +28,7 @@ The workflow sets `R2_PREFIX=projects`. Do not put R2 credentials in task payloa
 Main-Boss accepts an optional `project_id` input. Reuse the same opaque ID when submitting another task for the same project. If omitted, Main-Boss uses the new task UUID as the project ID, creating an isolated workspace for that task.
 
 The future authenticated application/backend must derive the project ID from the authenticated user's project record. It must not trust a client-selected ID as proof of ownership. The current Main-Boss workflow is a development intake path, not a multi-tenant authorization layer.
+The current worker uses one writer per project at a time. Do not dispatch the same project ID concurrently to multiple worker repositories; cross-agent locking/conditional manifest updates are not implemented yet.
 
 ### Workspace safety and limits
 
