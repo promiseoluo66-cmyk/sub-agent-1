@@ -3,6 +3,7 @@ import io
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout
@@ -35,6 +36,29 @@ class FakeS3:
 class R2WorkspaceTests(unittest.TestCase):
     def make_workspace(self, client, root, project_id="project-123"):
         return R2Workspace(client, "test-bucket", project_id, root)
+
+    def test_from_env_fails_closed_when_r2_credentials_are_missing(self):
+        with patch.dict("os.environ", {
+            "R2_ACCOUNT_ID": "",
+            "R2_ACCESS_KEY_ID": "",
+            "R2_SECRET_ACCESS_KEY": "",
+            "R2_BUCKET_NAME": "",
+        }):
+            with tempfile.TemporaryDirectory() as temporary:
+                with self.assertRaisesRegex(WorkspaceError, "R2 is not configured"):
+                    R2Workspace.from_env("project-123", Path(temporary), client=FakeS3())
+
+    def test_from_env_rejects_unsafe_prefix(self):
+        with patch.dict("os.environ", {
+            "R2_ACCOUNT_ID": "a" * 32,
+            "R2_ACCESS_KEY_ID": "access",
+            "R2_SECRET_ACCESS_KEY": "secret",
+            "R2_BUCKET_NAME": "bucket",
+            "R2_PREFIX": "../outside",
+        }):
+            with tempfile.TemporaryDirectory() as temporary:
+                with self.assertRaisesRegex(WorkspaceError, "unsafe path segment"):
+                    R2Workspace.from_env("project-123", Path(temporary), client=FakeS3())
 
     def test_round_trip_restores_content_and_verifies_manifest(self):
         client = FakeS3()
