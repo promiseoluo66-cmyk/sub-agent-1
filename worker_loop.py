@@ -29,7 +29,7 @@ STATE_PATH = "state.json"
 client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, max_retries=0, timeout=120.0)
 
 PLANNER_SYSTEM = """You are the Planner for a repository worker. Return a plan of 1-20 implementation steps.
-Every step must create or update one ordinary deliverable file and include a shell verify command that exits 0 only when that file is correct. When useful, include optional context_files (relative paths to existing interfaces/contracts) and depends_on (prior step IDs) so the worker can retrieve exact dependencies.
+Every step must create or update one ordinary deliverable file and include one verification command that exits 0 only when that file is correct. Verification must be a single executable plus arguments; do not use shell pipes, redirects, chaining, substitutions, or other shell syntax. When useful, include optional context_files (relative paths to existing interfaces/contracts) and depends_on (prior step IDs) so the worker can retrieve exact dependencies.
 CRITICAL FILE SAFETY RULES:
 - NEVER set target_file to state.json, state.json.tmp, repo_map.md, done.md, or anything inside .git/.
 - NEVER create a step to update state, commit, push, report, dispatch, or modify workflow/secrets/swarm infrastructure. The runtime handles those operations.
@@ -795,6 +795,15 @@ def main():
             break
         if state["status"] == "blocked":
             break
+
+    if state["status"] == "in_progress" and time.monotonic() >= run_deadline:
+        if not state.get("history") or state["history"][-1].get("event") != "run_wallclock_checkpoint":
+            state.setdefault("history", []).append({
+                "event": "run_wallclock_checkpoint",
+                "steps_this_run": steps_this_run,
+                "ts": now(),
+            })
+            save_state(state)
 
     if state["status"] == "in_progress" and all(s["done"] for s in state["steps"]):
         fails = []
