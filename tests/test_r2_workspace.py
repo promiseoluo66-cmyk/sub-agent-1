@@ -106,10 +106,12 @@ class R2WorkspaceTests(unittest.TestCase):
             (root / "remove.txt").write_text("old", encoding="utf-8")
             workspace = self.make_workspace(client, root)
             workspace.publish()
+            old_object_key = workspace.manifest["files"]["remove.txt"]["key"]
             (root / "remove.txt").unlink()
             workspace.publish()
             manifest = json.loads(client.objects[("test-bucket", workspace.manifest_key)].decode("utf-8"))
             self.assertEqual(manifest["files"], {})
+            self.assertNotIn(("test-bucket", old_object_key), client.objects)
 
     def test_sensitive_environment_files_block_publication_but_safe_templates_are_allowed(self):
         client = FakeS3()
