@@ -359,6 +359,7 @@ def planner(state, max_attempts=2):
                 f"[planner] success attempt={attempt}/{max_attempts} "
                 f"http_status={status} content_type={content_type}"
             )
+            emit_event("planner_completed", state.get("task_id"), attempts=attempt, planned_steps=len(steps))
             return steps
 
         except BudgetExceeded:
@@ -382,6 +383,7 @@ def planner(state, max_attempts=2):
                 response_body = getattr(exc, "body", "") or ""
 
             excerpt = safe_response_excerpt(response_body)
+            emit_event("planner_attempt_failed", state.get("task_id"), attempt=attempt, http_status=status, error=safe_response_excerpt(last_error, 500), retryable=retryable_provider_error(exc))
             print(
                 f"[planner] attempt={attempt}/{max_attempts} failed "
                 f"http_status={status if status is not None else 'unavailable'} "
@@ -494,6 +496,7 @@ def builder(state, step, max_attempts=2):
                     ) from exc
 
             atomic_write_text(path, content, Path.cwd())
+            emit_event("builder_completed", state.get("task_id"), step_id=str(step.get("id")), attempt=attempt, target_file=path, response_chars=len(out))
             print(
                 f"[builder] success attempt={attempt}/{max_attempts} "
                 f"finish_reason={finish_reason} max_tokens={max_tokens} "
@@ -506,6 +509,7 @@ def builder(state, step, max_attempts=2):
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
             validation_feedback = safe_response_excerpt(last_error, 1200)
+            emit_event("builder_attempt_failed", state.get("task_id"), step_id=str(step.get("id")), attempt=attempt, error=safe_response_excerpt(last_error, 700))
             error_response = getattr(exc, "response", None)
             status = getattr(error_response, "status_code", getattr(raw, "status_code", None))
             print(
@@ -666,6 +670,7 @@ def main():
         for step in state.get("steps", []):
             safe_target_path(step.get("target_file"))
         recovered = reconcile_blocked_state(state, run_cmd)
+        emit_event("blocked_state_reconciled", state.get("task_id"), verified_deliverables=recovered)
         print(f"[recovery] verified completed deliverables: {recovered}")
         save_state(state)
     else:
@@ -799,6 +804,7 @@ def main():
                     apply_replanned_plan(state, revised_steps, trigger)
                     state.pop("replan_context", None)
                     save_state(state)
+                    emit_event("replan_accepted", state.get("task_id"), plan_version=state.get("plan_version"), trigger=trigger.get("kind"), steps=len(state.get("steps", [])))
                     print(f"[replanner] accepted plan_version={state['plan_version']} trigger={trigger['kind']}")
                 except BudgetExceeded as exc:
                     state["status"] = "blocked"
@@ -846,6 +852,7 @@ def main():
         else:
             coherence = check_coherence(state, ".")
             state["coherence_report"] = coherence
+            emit_event("coherence_check_completed", state.get("task_id"), passed=coherence.get("passed"), errors=coherence.get("summary", {}).get("errors"), warnings=coherence.get("summary", {}).get("warnings"))
             state.setdefault("history", []).append({
                 "event": "coherence_check",
                 "passed": coherence["passed"],
@@ -882,6 +889,7 @@ def main():
             else:
                 verification = run_verification(".")
                 state["verification_report"] = verification
+                emit_event("e2e_verification_completed", state.get("task_id"), status=verification.get("status"), results=len(verification.get("results", [])))
                 state.setdefault("history", []).append({
                     "event": "e2e_verification",
                     "status": verification.get("status"),
