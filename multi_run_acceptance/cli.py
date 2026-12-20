@@ -44,13 +44,13 @@ def _print_tasks(tasks: List[dict]) -> None:
         print("No tasks found.")
         return
     for task in tasks:
-        status = "[x]" if task.get("completed") else "[ ]"
+        status = "[x]" if task.get("done") else "[ ]"
         print(f"{status} {task.get('id')}: {task.get('title')}")
 
 
 def cmd_add(args: argparse.Namespace) -> int:
     try:
-        task = add_task(_store_path(args), args.title)
+        task = add_task(args.title, _store_path(args))
     except TaskStoreError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -73,7 +73,7 @@ def cmd_list(args: argparse.Namespace) -> int:
 
 def cmd_complete(args: argparse.Namespace) -> int:
     try:
-        task = complete_task(_store_path(args), args.task_id)
+        task = complete_task(args.task_id, _store_path(args))
     except TaskStoreError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
