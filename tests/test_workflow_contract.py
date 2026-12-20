@@ -5,7 +5,7 @@ from pathlib import Path
 class WorkflowContractTests(unittest.TestCase):
     def test_worker_runs_remain_serial_and_step_limit_is_unchanged(self):
         workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
-        self.assertIn("group: sub-agent-\${{ github.repository }}", workflow)
+        self.assertIn("group: sub-agent-" + "$" + "{{ github.repository }}", workflow)
         self.assertIn("cancel-in-progress: false", workflow)
         self.assertIn('MAX_STEPS_PER_RUN: "2"', workflow)
 
