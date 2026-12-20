@@ -1,0 +1,238 @@
+"""Durable, task-independent project workspaces backed by Cloudflare R2.
+
+The workspace manifest is the commit point. File objects are content-addressed and
+uploaded before the manifest is replaced, so an interrupted upload cannot publish a
+partially updated workspace snapshot.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import mimetypes
+import os
+import re
+import tempfile
+from pathlib import Path, PurePosixPath
+
+SCHEMA_VERSION = 1
+PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+MAX_FILE_BYTES = 25 * 1024 * 1024
+MAX_TOTAL_BYTES = 250 * 1024 * 1024
+MAX_FILES = 10000
+EXCLUDED_PARTS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache"}
+EXCLUDED_NAMES = {".env", ".env.local", ".env.production", "credentials.json"}
+
+
+class WorkspaceError(RuntimeError):
+    """R2 workspace configuration, integrity, or transfer failure."""
+
+
+def _safe_project_id(value):
+    if not isinstance(value, str) or not PROJECT_ID_RE.fullmatch(value):
+        raise WorkspaceError("project_id must be a safe opaque identifier")
+    return value
+
+
+def _safe_relative_path(value):
+    if not isinstance(value, str) or not value or "\x00" in value or "\\" in value:
+        raise WorkspaceError("workspace manifest contains an invalid file path")
+    pure = PurePosixPath(value)
+    if pure.is_absolute() or any(part in ("", ".", "..") for part in value.split("/")):
+        raise WorkspaceError("workspace manifest contains an unsafe file path")
+    if re.match(r"^[A-Za-z]:", value):
+        raise WorkspaceError("workspace manifest contains a drive-qualified path")
+    if any(part in EXCLUDED_PARTS for part in pure.parts) or pure.name in EXCLUDED_NAMES:
+        raise WorkspaceError("workspace manifest contains a protected file path")
+    return pure.as_posix()
+
+
+def _not_found(exc):
+    response = getattr(exc, "response", {})
+    error = response.get("Error", {}) if isinstance(response, dict) else {}
+    metadata = response.get("ResponseMetadata", {}) if isinstance(response, dict) else {}
+    return str(error.get("Code", "")) in {"NoSuchKey", "NotFound", "404"} or metadata.get("HTTPStatusCode") == 404
+
+
+class R2Workspace:
+    """Mirror one project workspace to an isolated R2 manifest prefix."""
+
+    def __init__(self, client, bucket, project_id, root, prefix="projects"):
+        if not isinstance(bucket, str) or not bucket.strip():
+            raise WorkspaceError("R2_BUCKET_NAME is required")
+        self.client = client
+        self.bucket = bucket.strip()
+        self.project_id = _safe_project_id(project_id)
+        self.root = Path(root).resolve()
+        self.prefix_root = f"{prefix.strip('/')}/{self.project_id}/workspace"
+        self.manifest_key = f"{self.prefix_root}/manifest.json"
+        self.manifest = {"schema_version": SCHEMA_VERSION, "project_id": self.project_id, "files": {}}
+
+    @classmethod
+    def from_env(cls, project_id, root, client=None):
+        account_id = os.environ.get("R2_ACCOUNT_ID", "").strip()
+        access_key = os.environ.get("R2_ACCESS_KEY_ID", "").strip()
+        secret_key = os.environ.get("R2_SECRET_ACCESS_KEY", "").strip()
+        bucket = os.environ.get("R2_BUCKET_NAME", "").strip()
+        prefix = os.environ.get("R2_PREFIX", "projects").strip() or "projects"
+        if not all((account_id, access_key, secret_key, bucket)):
+            raise WorkspaceError(
+                "R2 is not configured; set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, "
+                "R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME"
+            )
+        if client is None:
+            try:
+                import boto3
+            except ImportError as exc:
+                raise WorkspaceError("boto3 is required for the R2 workspace adapter") from exc
+            client = boto3.client(
+                "s3",
+                endpoint_url=f"https://{account_id}.r2.cloudflarestorage.com",
+                aws_access_key_id=access_key,
+                aws_secret_access_key=secret_key,
+                region_name="auto",
+            )
+        instance = cls(client, bucket, project_id, root, prefix)
+        return instance
+
+    def _get_manifest(self):
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=self.manifest_key)
+        except Exception as exc:
+            if _not_found(exc):
+                return {"schema_version": SCHEMA_VERSION, "project_id": self.project_id, "files": {}}
+            raise WorkspaceError(f"unable to read R2 workspace manifest: {type(exc).__name__}") from exc
+        try:
+            document = json.loads(response["Body"].read().decode("utf-8"))
+        except (KeyError, UnicodeError, ValueError, AttributeError) as exc:
+            raise WorkspaceError("R2 workspace manifest is unreadable JSON") from exc
+        if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_VERSION:
+            raise WorkspaceError("unsupported or invalid R2 workspace manifest schema")
+        if document.get("project_id") != self.project_id or not isinstance(document.get("files"), dict):
+            raise WorkspaceError("R2 workspace manifest identity or files map is invalid")
+        if len(document["files"]) > MAX_FILES:
+            raise WorkspaceError("R2 workspace manifest exceeds the file-count limit")
+        validated = {}
+        total = 0
+        for raw_path, entry in document["files"].items():
+            path = _safe_relative_path(raw_path)
+            if not isinstance(entry, dict):
+                raise WorkspaceError(f"invalid manifest entry for {path}")
+            digest = entry.get("sha256")
+            size = entry.get("size")
+            if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+                raise WorkspaceError(f"invalid content hash for {path}")
+            if type(size) is not int or size < 0 or size > MAX_FILE_BYTES:
+                raise WorkspaceError(f"invalid file size for {path}")
+            expected_key = f"{self.prefix_root}/objects/{digest}"
+            if entry.get("key") != expected_key:
+                raise WorkspaceError(f"invalid object key for {path}")
+            total += size
+            validated[path] = {"key": expected_key, "sha256": digest, "size": size}
+        if total > MAX_TOTAL_BYTES:
+            raise WorkspaceError("R2 workspace manifest exceeds the total-size limit")
+        return {"schema_version": SCHEMA_VERSION, "project_id": self.project_id, "files": validated}
+
+    def restore(self):
+        """Restore the latest committed workspace snapshot into an empty local root."""
+        self.root.mkdir(parents=True, exist_ok=True)
+        if any(self.root.iterdir()):
+            raise WorkspaceError("workspace restore requires an empty local workspace directory")
+        manifest = self._get_manifest()
+        for relative, entry in sorted(manifest["files"].items()):
+            destination = self.root / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            current = self.root
+            for part in PurePosixPath(relative).parts[:-1]:
+                current = current / part
+                if current.is_symlink():
+                    raise WorkspaceError(f"workspace path contains a symlink: {relative}")
+            try:
+                response = self.client.get_object(Bucket=self.bucket, Key=entry["key"])
+                body = response["Body"].read()
+            except Exception as exc:
+                raise WorkspaceError(f"unable to download workspace file {relative}: {type(exc).__name__}") from exc
+            if len(body) != entry["size"] or hashlib.sha256(body).hexdigest() != entry["sha256"]:
+                raise WorkspaceError(f"workspace file integrity check failed: {relative}")
+            fd, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", suffix=".tmp", dir=str(destination.parent))
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(body)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temporary, destination)
+            finally:
+                if os.path.exists(temporary):
+                    os.unlink(temporary)
+        self.manifest = manifest
+        return len(manifest["files"])
+
+    def _local_files(self):
+        files = {}
+        total = 0
+        for current, dirs, names in os.walk(self.root, followlinks=False):
+            base = Path(current)
+            dirs[:] = sorted(
+                name for name in dirs
+                if name not in EXCLUDED_PARTS and not (base / name).is_symlink()
+            )
+            for name in sorted(names):
+                path = base / name
+                relative = path.relative_to(self.root).as_posix()
+                if name in EXCLUDED_NAMES or name.startswith(".env."):
+                    continue
+                if path.is_symlink() or not path.is_file():
+                    raise WorkspaceError(f"workspace contains a non-regular file: {relative}")
+                relative = _safe_relative_path(relative)
+                size = path.stat().st_size
+                if size > MAX_FILE_BYTES:
+                    raise WorkspaceError(f"workspace file exceeds {MAX_FILE_BYTES} bytes: {relative}")
+                total += size
+                if total > MAX_TOTAL_BYTES:
+                    raise WorkspaceError(f"workspace exceeds {MAX_TOTAL_BYTES} bytes")
+                files[relative] = path
+                if len(files) > MAX_FILES:
+                    raise WorkspaceError(f"workspace exceeds {MAX_FILES} files")
+        return files
+
+    def publish(self):
+        """Upload immutable content objects, then atomically publish the new manifest."""
+        files = self._local_files()
+        entries = {}
+        previous = self.manifest.get("files", {})
+        for relative, path in sorted(files.items()):
+            body = path.read_bytes()
+            digest = hashlib.sha256(body).hexdigest()
+            old = previous.get(relative, {})
+            object_key = f"{self.prefix_root}/objects/{digest}"
+            if old.get("sha256") != digest:
+                content_type = mimetypes.guess_type(relative)[0] or "application/octet-stream"
+                try:
+                    self.client.put_object(
+                        Bucket=self.bucket,
+                        Key=object_key,
+                        Body=body,
+                        ContentType=content_type,
+                        Metadata={"sha256": digest},
+                    )
+                except Exception as exc:
+                    raise WorkspaceError(f"unable to upload workspace file {relative}: {type(exc).__name__}") from exc
+            entries[relative] = {"key": object_key, "sha256": digest, "size": len(body)}
+        document = {
+            "schema_version": SCHEMA_VERSION,
+            "project_id": self.project_id,
+            "files": entries,
+        }
+        encoded = json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        try:
+            self.client.put_object(
+                Bucket=self.bucket,
+                Key=self.manifest_key,
+                Body=encoded,
+                ContentType="application/json",
+            )
+        except Exception as exc:
+            raise WorkspaceError(f"unable to publish R2 workspace manifest: {type(exc).__name__}") from exc
+        self.manifest = document
+        return {"files": len(entries), "bytes": sum(item["size"] for item in entries.values())}
