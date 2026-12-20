@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from r2_workspace import R2Workspace, WorkspaceError, migrate_legacy_checkout
+from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout
 
 
 class MissingObject(Exception):
@@ -217,6 +217,14 @@ class R2WorkspaceTests(unittest.TestCase):
             self.assertFalse((workspace.root / ".github").exists())
             self.assertFalse((workspace.root / ".env").exists())
             workspace.publish()
+
+    def test_workspace_path_policy_blocks_runtime_and_secret_paths(self):
+        for value in ("node_modules/pkg/index.js", "dist/app.js", ".git/config", ".env", "private.pem"):
+            with self.subTest(value=value):
+                self.assertTrue(is_reserved_workspace_path(value))
+        for value in ("src/app.py", ".github/workflows/deploy.yml", ".env.example", "state/store.json"):
+            with self.subTest(value=value):
+                self.assertFalse(is_reserved_workspace_path(value))
 
     def test_rejects_unsafe_project_ids(self):
         with tempfile.TemporaryDirectory() as temporary:
