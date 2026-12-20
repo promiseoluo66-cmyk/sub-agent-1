@@ -11,7 +11,7 @@ on:
         options:
           - resume_blocked
       task_id:
-        description: Exact task ID already persisted in state.json
+        description: Exact task ID already persisted in partitioned state (or migrated legacy state.json)
         required: true
         type: string
 concurrency:
