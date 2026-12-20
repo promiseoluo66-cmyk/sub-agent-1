@@ -1,0 +1,81 @@
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from verification_harness import run_verification, VerificationError
+
+
+class VerificationHarnessTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        (self.root / ".agent").mkdir()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write_manifest(self, value):
+        path = self.root / ".agent" / "verification.json"
+        path.write_text(json.dumps(value), encoding="utf-8")
+        return path
+
+    def test_runs_command_and_checks_json_output(self):
+        (self.root / "result.json").write_text('{"ok": true}', encoding="utf-8")
+        self.write_manifest({
+            "schema_version": 1,
+            "checks": [{
+                "name": "assert result",
+                "argv": [sys.executable, "-c", "print('acceptance-ok')"],
+                "stdout_contains": ["acceptance-ok"],
+                "json_assertions": [{"path": "result.json", "key": ["ok"], "equals": True}]
+            }]
+        })
+        report = run_verification(self.root)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["results"][0]["status"], "passed")
+
+    def test_rejects_parent_traversal_and_credentials(self):
+        self.write_manifest({"schema_version": 1, "checks": [{
+            "argv": [sys.executable, "-c", "print(1)"], "cwd": "../"
+        }]})
+        self.assertEqual(run_verification(self.root)["status"], "failed")
+        self.write_manifest({"schema_version": 1, "checks": [{
+            "argv": [sys.executable, "-c", "print(1)"], "env": {"GH_PAT": "secret"}
+        }]})
+        self.assertEqual(run_verification(self.root)["status"], "failed")
+
+    def test_timeout_is_reported(self):
+        self.write_manifest({"schema_version": 1, "checks": [{
+            "argv": [sys.executable, "-c", "import time; time.sleep(2)"],
+            "timeout_seconds": 1
+        }]})
+        self.assertEqual(run_verification(self.root)["status"], "failed")
+
+    def test_missing_manifest_is_skipped(self):
+        self.assertEqual(run_verification(self.root)["status"], "skipped")
+
+    def test_service_is_terminated_after_checks(self):
+        ready = self.root / "ready.flag"
+        script = (
+            "import pathlib,time; pathlib.Path(" + repr(str(ready)) +
+            ").write_text('ready'); time.sleep(30)"
+        )
+        self.write_manifest({
+            "schema_version": 1,
+            "services": [{
+                "name": "test service", "argv": [sys.executable, "-c", script],
+                "ready_file": "ready.flag", "startup_timeout_seconds": 5
+            }],
+            "checks": [{"argv": [sys.executable, "-c", "print('ok')"], "stdout_contains": ["ok"]}]
+        })
+        report = run_verification(self.root)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["results"][0]["status"], "ready")
+        self.assertEqual(report["results"][-1]["status"], "passed")
+
+
+if __name__ == "__main__":
+    unittest.main()

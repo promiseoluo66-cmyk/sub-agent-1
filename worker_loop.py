@@ -10,6 +10,7 @@ from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
 from context_manager import build_planner_context, build_step_context
 from coherence_checker import check_coherence
 from replanner import replan_trigger, apply_replanned_plan
+from verification_harness import run_verification
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -822,7 +823,30 @@ def main():
                         "Coherence check failed: " + ", ".join(codes[:12])
                     )[:500]
             else:
-                state["status"] = "completed"
+                verification = run_verification(".")
+                state["verification_report"] = verification
+                state.setdefault("history", []).append({
+                    "event": "e2e_verification",
+                    "status": verification.get("status"),
+                    "result_count": len(verification.get("results", [])),
+                    "ts": now(),
+                })
+                if verification.get("status") == "failed":
+                    failures = [
+                        result for result in verification.get("results", [])
+                        if result.get("status") == "failed"
+                    ]
+                    details = "; ".join(
+                        f"{item.get('name', 'verification')}: " +
+                        ", ".join(item.get("failures", []))
+                        for item in failures
+                    )
+                    state["status"] = "blocked"
+                    state["blocked_reason"] = (
+                        "E2E verification failed: " + details
+                    )[:1000]
+                else:
+                    state["status"] = "completed"
         save_state(state)
 
     if state["status"] in ("completed", "blocked"):
