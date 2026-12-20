@@ -1,0 +1,146 @@
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from r2_workspace import R2Workspace, WorkspaceError
+
+
+class MissingObject(Exception):
+    def __init__(self):
+        self.response = {"Error": {"Code": "NoSuchKey"}, "ResponseMetadata": {"HTTPStatusCode": 404}}
+
+
+class FakeS3:
+    def __init__(self):
+        self.objects = {}
+
+    def get_object(self, Bucket, Key):
+        if (Bucket, Key) not in self.objects:
+            raise MissingObject()
+        return {"Body": io.BytesIO(self.objects[(Bucket, Key)])}
+
+    def put_object(self, Bucket, Key, Body, **kwargs):
+        self.objects[(Bucket, Key)] = Body if isinstance(Body, bytes) else Body.read()
+        return {"ETag": '"fake"'}
+
+
+class R2WorkspaceTests(unittest.TestCase):
+    def make_workspace(self, client, root, project_id="project-123"):
+        return R2Workspace(client, "test-bucket", project_id, root)
+
+    def test_round_trip_restores_content_and_verifies_manifest(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "source"
+            source.mkdir()
+            (source / "src").mkdir()
+            (source / "src" / "main.py").write_text("print('hello')\n", encoding="utf-8")
+            (source / "README.md").write_text("# Demo\n", encoding="utf-8")
+            writer = self.make_workspace(client, source)
+            self.assertEqual(writer.publish()["files"], 2)
+
+            restored = self.make_workspace(client, Path(temporary) / "restored")
+            self.assertEqual(restored.restore(), 2)
+            self.assertEqual(
+                (Path(temporary) / "restored" / "src" / "main.py").read_text(encoding="utf-8"),
+                "print('hello')\n",
+            )
+
+    def test_manifest_is_published_after_content_objects(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
+            root.mkdir()
+            (root / "app.txt").write_text("v1", encoding="utf-8")
+            workspace = self.make_workspace(client, root)
+            workspace.publish()
+            manifest_key = ("test-bucket", workspace.manifest_key)
+            manifest_before = client.objects[manifest_key]
+
+            (root / "app.txt").write_text("v2", encoding="utf-8")
+            workspace.publish()
+            manifest_after = json.loads(client.objects[manifest_key].decode("utf-8"))
+            self.assertNotEqual(manifest_before, client.objects[manifest_key])
+            self.assertEqual(
+                hashlib.sha256(client.objects[("test-bucket", manifest_after["files"]["app.txt"]["key"])]).hexdigest(),
+                manifest_after["files"]["app.txt"]["sha256"],
+            )
+
+    def test_removed_local_files_are_removed_from_published_manifest(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
+            root.mkdir()
+            (root / "remove.txt").write_text("old", encoding="utf-8")
+            workspace = self.make_workspace(client, root)
+            workspace.publish()
+            (root / "remove.txt").unlink()
+            workspace.publish()
+            manifest = json.loads(client.objects[("test-bucket", workspace.manifest_key)].decode("utf-8"))
+            self.assertEqual(manifest["files"], {})
+
+    def test_protected_environment_files_are_never_uploaded(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
+            root.mkdir()
+            (root / ".env").write_text("SECRET=do-not-upload", encoding="utf-8")
+            (root / ".env.example").write_text("PUBLIC=value", encoding="utf-8")
+            (root / "app.py").write_text("print('ok')", encoding="utf-8")
+            workspace = self.make_workspace(client, root)
+            workspace.publish()
+            manifest = json.loads(client.objects[("test-bucket", workspace.manifest_key)].decode("utf-8"))
+            self.assertNotIn(".env", manifest["files"])
+            self.assertNotIn(".env.example", manifest["files"])
+            self.assertIn("app.py", manifest["files"])
+
+    def test_restore_rejects_traversal_manifest_before_writing(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = self.make_workspace(client, Path(temporary) / "workspace")
+            document = {
+                "schema_version": 1,
+                "project_id": "project-123",
+                "files": {"../outside.txt": {"key": "x", "sha256": "a" * 64, "size": 1}},
+            }
+            client.objects[("test-bucket", workspace.manifest_key)] = json.dumps(document).encode("utf-8")
+            with self.assertRaises(WorkspaceError):
+                workspace.restore()
+            self.assertFalse((Path(temporary) / "outside.txt").exists())
+
+    def test_restore_rejects_corrupted_content(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = self.make_workspace(client, Path(temporary) / "workspace")
+            digest = hashlib.sha256(b"expected").hexdigest()
+            object_key = f"{workspace.prefix_root}/objects/{digest}"
+            client.objects[("test-bucket", object_key)] = b"tampered"
+            manifest = {
+                "schema_version": 1,
+                "project_id": "project-123",
+                "files": {"app.txt": {"key": object_key, "sha256": digest, "size": 8}},
+            }
+            client.objects[("test-bucket", workspace.manifest_key)] = json.dumps(manifest).encode("utf-8")
+            with self.assertRaisesRegex(WorkspaceError, "integrity"):
+                workspace.restore()
+
+    def test_restore_requires_empty_workspace(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
+            root.mkdir()
+            (root / "unexpected.txt").write_text("existing", encoding="utf-8")
+            with self.assertRaisesRegex(WorkspaceError, "empty"):
+                self.make_workspace(client, root).restore()
+
+    def test_rejects_unsafe_project_ids(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaises(WorkspaceError):
+                self.make_workspace(FakeS3(), Path(temporary), "../other-project")
+
+
+if __name__ == "__main__":
+    unittest.main()
