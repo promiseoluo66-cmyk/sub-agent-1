@@ -9,7 +9,7 @@
       "target_file": "multi_run_acceptance/task_store.py",
       "verify": "python3 -m py_compile multi_run_acceptance/task_store.py && python3 -c 'import sys; sys.path.insert(0, \"multi_run_acceptance\"); import task_store; assert hasattr(task_store, \"add_task\"); assert hasattr(task_store, \"list_tasks\"); assert hasattr(task_store, \"complete_task\"); print(\"task_store ok\")'",
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null
     },
     {
@@ -58,9 +58,15 @@
   "total_steps_executed": 1,
   "token_budget": 3000000,
   "started_at": "2026-12-20T07:27:12.626629Z",
-  "last_updated": "2026-12-20T07:28:32.722616Z",
+  "last_updated": "2026-12-20T07:28:33.917238Z",
   "blocked_reason": null,
-  "history": [],
+  "history": [
+    {
+      "step": 1,
+      "event": "done",
+      "ts": "2026-12-20T07:28:33.917221Z"
+    }
+  ],
   "token_usage": {
     "input": 3614,
     "output": 11941
