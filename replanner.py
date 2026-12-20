@@ -50,23 +50,15 @@ def replan_trigger(state):
 
 
 def _dependency_graph(steps):
-    return {
-        str(step.get("id")): [str(dep) for dep in step.get("depends_on", [])]
-        for step in steps if isinstance(step, dict) and isinstance(step.get("depends_on", []), list)
-    }
+    from dependency_recovery import dependency_graph
+    graph, _ = dependency_graph(steps)
+    return graph
 
 
 def _downstream_ids(steps, invalidated_ids):
-    graph = _dependency_graph(steps)
-    invalidated = {str(item) for item in invalidated_ids}
-    changed = True
-    while changed:
-        changed = False
-        for step_id, dependencies in graph.items():
-            if step_id not in invalidated and any(dep in invalidated for dep in dependencies):
-                invalidated.add(step_id)
-                changed = True
-    return invalidated
+    from dependency_recovery import downstream_step_ids
+    roots = {str(item) for item in invalidated_ids}
+    return roots | downstream_step_ids(steps, roots)
 
 
 def apply_replanned_plan(state, proposed_steps, trigger):
@@ -86,6 +78,11 @@ def apply_replanned_plan(state, proposed_steps, trigger):
         if isinstance(step, dict) and step.get("target_file") in affected_paths:
             invalidated_ids.add(str(step.get("id")))
 
+    if invalidated_ids:
+        from dependency_recovery import invalidate_downstream
+        invalidate_downstream(
+            state, invalidated_ids, "plan revised after failed or incoherent upstream work"
+        )
     invalidated_ids = _downstream_ids(old_steps, invalidated_ids)
     preserved = []
     for step in old_steps:
