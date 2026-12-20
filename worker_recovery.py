@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from worker_safety import validate_relative_target
-from dependency_recovery import invalidate_downstream
+from dependency_recovery import dependency_graph, invalidate_downstream
 
 
 def reconcile_blocked_state(state, verify_command, file_exists=None):
@@ -19,6 +19,7 @@ def reconcile_blocked_state(state, verify_command, file_exists=None):
     if not isinstance(steps, list) or not steps:
         raise ValueError("blocked task has no persisted implementation steps")
 
+    dependency_graph(steps)  # Reject malformed graphs before changing persisted task state.
     exists = file_exists or (lambda value: Path(value).is_file())
     verified = []
     failed_roots = []
