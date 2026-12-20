@@ -798,7 +798,7 @@ def main():
                     root=WORKSPACE_ROOT,
                 )
                 workspace_metrics = PROJECT_WORKSPACE.publish()
-                emit_event("project_workspace_published", state.get("task_id"), project_id=state.get("project_id"), files=workspace_metrics["files"], bytes=workspace_metrics["bytes"])
+                emit_event("project_workspace_published", state.get("task_id"), project_id=state.get("project_id"), files=workspace_metrics["files"], bytes=workspace_metrics["bytes"], cleanup_failures=workspace_metrics["cleanup_failures"])
                 rc, out = run_cmd(step["verify"], cwd=WORKSPACE_ROOT)
                 elapsed = max(0.0, (parse_time(now()) - parse_time(step["attempt_started_at"])).total_seconds())
                 step["duration_seconds"] = round(float(step.get("duration_seconds", 0) or 0) + elapsed, 3)
