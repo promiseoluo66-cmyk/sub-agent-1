@@ -14,7 +14,7 @@ from replanner import replan_trigger, apply_replanned_plan
 from dependency_recovery import order_steps
 from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
-from r2_workspace import R2Workspace, WorkspaceError
+from r2_workspace import R2Workspace, WorkspaceError, is_sensitive_project_path
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -96,8 +96,8 @@ def parse_time(value):
 
 def safe_target_path(value, root=None):
     normalized = validate_relative_target(value, root or WORKSPACE_ROOT)
-    if normalized.startswith(".git/"):
-        raise ValueError(f"target_file is reserved: {normalized}")
+    if normalized.startswith(".git/") or is_sensitive_project_path(normalized):
+        raise ValueError(f"target_file is reserved or sensitive: {normalized}")
     return normalized
 
 
