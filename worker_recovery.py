@@ -1,6 +1,8 @@
 """Safe reconciliation of persisted blocked worker tasks before resuming them."""
 
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+
+from worker_safety import validate_relative_target
 
 
 def reconcile_blocked_state(state, verify_command, file_exists=None):
@@ -24,9 +26,10 @@ def reconcile_blocked_state(state, verify_command, file_exists=None):
         target = step.get("target_file")
         if not isinstance(target, str) or not target.strip():
             raise ValueError("persisted step is missing target_file")
-        path = PurePosixPath(target)
-        if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
-            raise ValueError("persisted step contains an unsafe target_file")
+        try:
+            validate_relative_target(target, Path.cwd())
+        except ValueError as exc:
+            raise ValueError("persisted step contains an unsafe target_file") from exc
         command = step.get("verify")
         if not isinstance(command, str) or not command.strip():
             raise ValueError("persisted step is missing its verification command")
