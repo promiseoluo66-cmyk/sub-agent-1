@@ -48,6 +48,25 @@ class MainBossReportContractTests(unittest.TestCase):
         self._assert_main_boss_accepts_shape(payload)
         self.assertEqual(payload["errors"], ["verification failed"])
 
+    def test_report_includes_project_workspace_identity_and_backend(self):
+        state = self._state("completed")
+        state["project_id"] = "project-123"
+        state["workspace_backend"] = "cloudflare_r2"
+        payload = build_report_payload(
+            state, "1", "promiseoluo66-cmyk/sub-agent-1", "c" * 40
+        )
+        self.assertEqual(payload["project_id"], "project-123")
+        self.assertEqual(payload["workspace_backend"], "cloudflare_r2")
+
+    def test_report_marks_missing_r2_configuration_as_unavailable(self):
+        state = self._state("blocked")
+        state["project_id"] = "project-123"
+        state["workspace_backend"] = "unavailable"
+        payload = build_report_payload(
+            state, "1", "promiseoluo66-cmyk/sub-agent-1", "d" * 40
+        )
+        self.assertEqual(payload["workspace_backend"], "unavailable")
+
     def test_report_identity_is_stable_across_checkpoint_commits(self):
         state = self._state("completed")
         first = build_report_payload(
