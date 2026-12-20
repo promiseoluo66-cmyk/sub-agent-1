@@ -112,7 +112,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_list.set_defaults(func=cmd_list)
 
     p_done = sub.add_parser("complete", help="Mark a task as completed.")
-    p_done.add_argument("task_id", help="ID of the task to complete.")
+    p_done.add_argument("task_id", type=int, help="ID of the task to complete.")
     p_done.set_defaults(func=cmd_complete)
 
     return parser
