@@ -63,6 +63,11 @@ class CLITestCase(unittest.TestCase):
         self.assertEqual(data[0]["title"], "json task")
         self.assertFalse(data[0]["done"])
 
+    def test_non_integer_task_id_is_rejected(self):
+        result = self.run_cli("complete", "not-an-integer")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("invalid int value", result.stderr)
+
     def test_unknown_task_returns_error(self):
         result = self.run_cli("complete", "999")
         self.assertNotEqual(result.returncode, 0)
