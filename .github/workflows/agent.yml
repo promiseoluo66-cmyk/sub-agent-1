@@ -83,9 +83,9 @@ jobs:
           if delimiter in serialized:
               raise RuntimeError("report output contains its delimiter")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"report_payload<<{delimiter}\\n")
-              output.write(serialized + "\\n")
-              output.write(f"{delimiter}\\n")
+              output.write(f"report_payload<<{delimiter}\n")
+              output.write(serialized + "\n")
+              output.write(f"{delimiter}\n")
           PY
       - name: Continue loop
         if: steps.worker.outputs.action == 'continue'
