@@ -80,7 +80,7 @@ def _terms(value):
 def _imports_from_content(content):
     imports = set()
     for match in re.finditer(r"(?m)^\s*(?:from|import)\s+([A-Za-z_][A-Za-z0-9_.]*)", content):
-        imports.add(match.group(1).split(".")[0].lower())
+        imports.add(match.group(1).split(".")[-1].lower())
     for match in re.finditer(r"""(?:require\(|from\s*)["']([^"']+)["']""", content):
         imports.add(Path(match.group(1)).stem.lower())
     return imports
@@ -142,7 +142,7 @@ def select_relevant_files(state, step, root=".", limits=None):
         basename = candidate.stem.lower()
         score = 0
         reason = "semantic/path relevance"
-        if basename in import_terms or any(part.lower() in import_terms for part in candidate.parts):
+        if basename in import_terms:
             score += 180
             reason = "imported module"
         overlap = len(target_terms & _terms(candidate.stem))
