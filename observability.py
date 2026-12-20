@@ -1,6 +1,5 @@
 """Structured, redacted execution telemetry and downloadable task diagnostics."""
 import datetime
-import hashlib
 import json
 import os
 import re
@@ -9,7 +8,7 @@ from pathlib import Path
 
 TASK_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 SENSITIVE_KEY = re.compile(r"(api.?key|authorization|token|secret|password|credential|pat)", re.I)
-SECRET_VALUE = re.compile(r"(?i)(bearer\\s+|(?:api[_-]?key|access[_-]?token|password|secret)\\s*[:=]\\s*)[^\\s,;]+")
+SECRET_VALUE = re.compile(r"(?i)(bearer\s+|(?:api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*)[^\s,;]+")
 
 
 def utc_now():
@@ -23,7 +22,7 @@ def redact(value):
     if isinstance(value, list):
         return [redact(item) for item in value]
     if isinstance(value, str):
-        return SECRET_VALUE.sub(r"\\1[REDACTED]", value)[:4000]
+        return SECRET_VALUE.sub(r"\1[REDACTED]", value)[:4000]
     if isinstance(value, (int, float, bool)) or value is None:
         return value
     return str(value)[:1000]
