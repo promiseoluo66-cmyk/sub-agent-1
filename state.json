@@ -19,7 +19,7 @@
       "verify": "python3 -m py_compile final_e2e_acceptance/cli.py && python3 -c \"import sys; sys.path.insert(0,'final_e2e_acceptance'); import cli; assert hasattr(cli,'main')\" && python3 final_e2e_acceptance/cli.py --help >/dev/null",
       "attempts": 2,
       "done": false,
-      "last_error": "Traceback (most recent call last):\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/final_e2e_acceptance/cli.py\", line 23, in <module>\n    from task_store import TaskStore, TaskStoreError, ValidationError\nImportError: cannot import name 'ValidationError' from 'task_store' (/home/runner/work/sub-agent-1/sub-agent-1/final_e2e_acceptance/task_store.py)\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/final_e2e_acceptance/cli.py\", line 65, in <module>\n    from .task_store import TaskStore, TaskStoreError, ValidationError\nImportError: attempted relative import with no known parent package\n"
+      "last_error": "Traceback (most recent call last):\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/final_e2e_acceptance/cli.py\", line 23, in <module>\n    from task_store import TaskStore, TaskStoreError, Task\nImportError: cannot import name 'Task' from 'task_store' (/home/runner/work/sub-agent-1/sub-agent-1/final_e2e_acceptance/task_store.py)\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/final_e2e_acceptance/cli.py\", line 59, in <module>\n    from .task_store import TaskStore, TaskStoreError, Task\nImportError: attempted relative import with no known parent package\n"
     },
     {
       "id": 3,
@@ -58,7 +58,7 @@
   "total_steps_executed": 3,
   "token_budget": 3000000,
   "started_at": "2026-12-20T09:28:04.282125Z",
-  "last_updated": "2026-12-20T09:29:54.779216Z",
+  "last_updated": "2026-12-20T09:29:56.179942Z",
   "blocked_reason": null,
   "history": [
     {
