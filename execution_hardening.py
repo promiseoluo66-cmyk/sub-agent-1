@@ -75,7 +75,7 @@ def run_isolated_command(command, timeout, cwd=None, max_output_chars=5000, env=
         )
     else:
         process = subprocess.Popen(
-            argv, cwd=cwd, env=_safe_environment(), stdout=subprocess.PIPE,
+            argv, cwd=cwd, env=(dict(env) if env is not None else _safe_environment()), stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, start_new_session=True,
         )
     try:
