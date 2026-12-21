@@ -10,6 +10,13 @@
       "depends_on": []
     },
     {
+      "id": "v3-1",
+      "title": "Create tests/conftest.py with temporary data directory and populated repository fixtures",
+      "target_file": "tests/conftest.py",
+      "verify": "python -m py_compile tests/conftest.py",
+      "depends_on": []
+    },
+    {
       "id": 2,
       "title": "Create package init src/taskforge/__init__.py exposing __version__",
       "target_file": "src/taskforge/__init__.py",
@@ -17,6 +24,13 @@
       "depends_on": [
         "v3-1"
       ]
+    },
+    {
+      "id": "v3-2",
+      "title": "Create tests/test_models.py unit tests for Task validation, enums and serialization",
+      "target_file": "tests/test_models.py",
+      "verify": "python -m py_compile tests/test_models.py",
+      "depends_on": []
     },
     {
       "id": 3,
@@ -28,6 +42,13 @@
       ]
     },
     {
+      "id": "v3-3",
+      "title": "Create tests/test_storage.py unit tests for JSON load/save and atomic write",
+      "target_file": "tests/test_storage.py",
+      "verify": "python -m py_compile tests/test_storage.py",
+      "depends_on": []
+    },
+    {
       "id": 4,
       "title": "Create src/taskforge/storage.py with load_tasks and save_tasks performing atomic JSON persistence",
       "target_file": "src/taskforge/storage.py",
@@ -35,6 +56,13 @@
       "depends_on": [
         "v3-3"
       ]
+    },
+    {
+      "id": "v3-4",
+      "title": "Create tests/test_repository.py unit tests for create, get, list, update and delete",
+      "target_file": "tests/test_repository.py",
+      "verify": "python -m py_compile tests/test_repository.py",
+      "depends_on": []
     },
     {
       "id": 5,
@@ -71,6 +99,27 @@
       "context_files": [
         "src/taskforge/models.py"
       ],
+      "depends_on": []
+    },
+    {
+      "id": "v3-5",
+      "title": "Create tests/test_search.py unit tests for query, priority and status filtering",
+      "target_file": "tests/test_search.py",
+      "verify": "python -m py_compile tests/test_search.py",
+      "depends_on": []
+    },
+    {
+      "id": "v3-6",
+      "title": "Create tests/test_backup.py unit tests for backup creation and recovery round-trip",
+      "target_file": "tests/test_backup.py",
+      "verify": "python -m py_compile tests/test_backup.py",
+      "depends_on": []
+    },
+    {
+      "id": "v3-7",
+      "title": "Update tests/test_io_transfer.py unit tests for JSON and CSV export and import",
+      "target_file": "tests/test_io_transfer.py",
+      "verify": "python -m py_compile tests/test_io_transfer.py",
       "depends_on": []
     },
     {
@@ -170,55 +219,6 @@
         ],
         "reason": "plan revised after failed or incoherent upstream work"
       }
-    },
-    {
-      "id": "v3-1",
-      "title": "Create tests/conftest.py with temporary data directory and populated repository fixtures",
-      "target_file": "tests/conftest.py",
-      "verify": "python -m py_compile tests/conftest.py",
-      "depends_on": []
-    },
-    {
-      "id": "v3-2",
-      "title": "Create tests/test_models.py unit tests for Task validation, enums and serialization",
-      "target_file": "tests/test_models.py",
-      "verify": "python -m py_compile tests/test_models.py",
-      "depends_on": []
-    },
-    {
-      "id": "v3-3",
-      "title": "Create tests/test_storage.py unit tests for JSON load/save and atomic write",
-      "target_file": "tests/test_storage.py",
-      "verify": "python -m py_compile tests/test_storage.py",
-      "depends_on": []
-    },
-    {
-      "id": "v3-4",
-      "title": "Create tests/test_repository.py unit tests for create, get, list, update and delete",
-      "target_file": "tests/test_repository.py",
-      "verify": "python -m py_compile tests/test_repository.py",
-      "depends_on": []
-    },
-    {
-      "id": "v3-5",
-      "title": "Create tests/test_search.py unit tests for query, priority and status filtering",
-      "target_file": "tests/test_search.py",
-      "verify": "python -m py_compile tests/test_search.py",
-      "depends_on": []
-    },
-    {
-      "id": "v3-6",
-      "title": "Create tests/test_backup.py unit tests for backup creation and recovery round-trip",
-      "target_file": "tests/test_backup.py",
-      "verify": "python -m py_compile tests/test_backup.py",
-      "depends_on": []
-    },
-    {
-      "id": "v3-7",
-      "title": "Update tests/test_io_transfer.py unit tests for JSON and CSV export and import",
-      "target_file": "tests/test_io_transfer.py",
-      "verify": "python -m py_compile tests/test_io_transfer.py",
-      "depends_on": []
     },
     {
       "id": "v3-8",

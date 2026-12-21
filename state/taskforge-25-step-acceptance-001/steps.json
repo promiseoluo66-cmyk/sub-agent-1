@@ -20,6 +20,15 @@
       "completed_at": "2026-12-21T21:30:16.500465Z"
     },
     {
+      "id": "v3-1",
+      "attempts": 1,
+      "done": false,
+      "last_error": null,
+      "status": "running",
+      "attempt_started_at": "2026-12-21T22:11:45.010309Z",
+      "started_at": "2026-12-21T22:11:45.010309Z"
+    },
+    {
       "id": 2,
       "attempts": 1,
       "done": true,
@@ -35,6 +44,12 @@
         "output_excerpt": ""
       },
       "completed_at": "2026-12-21T21:30:24.801529Z"
+    },
+    {
+      "id": "v3-2",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
     },
     {
       "id": 3,
@@ -54,6 +69,12 @@
       "completed_at": "2026-12-21T21:31:43.513182Z"
     },
     {
+      "id": "v3-3",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
       "id": 4,
       "attempts": 1,
       "done": true,
@@ -69,6 +90,12 @@
         "output_excerpt": ""
       },
       "completed_at": "2026-12-21T21:31:56.509270Z"
+    },
+    {
+      "id": "v3-4",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
     },
     {
       "id": 5,
@@ -137,6 +164,24 @@
         "output_excerpt": ""
       },
       "completed_at": "2026-12-21T22:06:12.675651Z"
+    },
+    {
+      "id": "v3-5",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v3-6",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v3-7",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
     },
     {
       "id": 9,
@@ -236,48 +281,6 @@
       "done": false,
       "last_error": null,
       "status": "pending"
-    },
-    {
-      "id": "v3-1",
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": "v3-2",
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": "v3-3",
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": "v3-4",
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": "v3-5",
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": "v3-6",
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": "v3-7",
-      "attempts": 0,
-      "done": false,
-      "last_error": null
     },
     {
       "id": "v3-8",

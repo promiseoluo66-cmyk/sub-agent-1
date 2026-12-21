@@ -11,14 +11,14 @@
   "plan_version": 3,
   "replan_count": 2,
   "max_replans": 2,
-  "total_steps_executed": 21,
+  "total_steps_executed": 22,
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 27,
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T22:11:15.470385Z",
+  "last_updated": "2026-12-21T22:11:45.010804Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 122275,
@@ -69,6 +69,19 @@
       "completed_at": "2026-12-21T21:30:16.500465Z"
     },
     {
+      "id": "v3-1",
+      "title": "Create tests/conftest.py with temporary data directory and populated repository fixtures",
+      "target_file": "tests/conftest.py",
+      "verify": "python -m py_compile tests/conftest.py",
+      "depends_on": [],
+      "attempts": 1,
+      "done": false,
+      "last_error": null,
+      "status": "running",
+      "attempt_started_at": "2026-12-21T22:11:45.010309Z",
+      "started_at": "2026-12-21T22:11:45.010309Z"
+    },
+    {
       "id": 2,
       "title": "Create package init src/taskforge/__init__.py exposing __version__",
       "target_file": "src/taskforge/__init__.py",
@@ -90,6 +103,16 @@
         "output_excerpt": ""
       },
       "completed_at": "2026-12-21T21:30:24.801529Z"
+    },
+    {
+      "id": "v3-2",
+      "title": "Create tests/test_models.py unit tests for Task validation, enums and serialization",
+      "target_file": "tests/test_models.py",
+      "verify": "python -m py_compile tests/test_models.py",
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
     },
     {
       "id": 3,
@@ -115,6 +138,16 @@
       "completed_at": "2026-12-21T21:31:43.513182Z"
     },
     {
+      "id": "v3-3",
+      "title": "Create tests/test_storage.py unit tests for JSON load/save and atomic write",
+      "target_file": "tests/test_storage.py",
+      "verify": "python -m py_compile tests/test_storage.py",
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
       "id": 4,
       "title": "Create src/taskforge/storage.py with load_tasks and save_tasks performing atomic JSON persistence",
       "target_file": "src/taskforge/storage.py",
@@ -136,6 +169,16 @@
         "output_excerpt": ""
       },
       "completed_at": "2026-12-21T21:31:56.509270Z"
+    },
+    {
+      "id": "v3-4",
+      "title": "Create tests/test_repository.py unit tests for create, get, list, update and delete",
+      "target_file": "tests/test_repository.py",
+      "verify": "python -m py_compile tests/test_repository.py",
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
     },
     {
       "id": 5,
@@ -229,6 +272,36 @@
         "output_excerpt": ""
       },
       "completed_at": "2026-12-21T22:06:12.675651Z"
+    },
+    {
+      "id": "v3-5",
+      "title": "Create tests/test_search.py unit tests for query, priority and status filtering",
+      "target_file": "tests/test_search.py",
+      "verify": "python -m py_compile tests/test_search.py",
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v3-6",
+      "title": "Create tests/test_backup.py unit tests for backup creation and recovery round-trip",
+      "target_file": "tests/test_backup.py",
+      "verify": "python -m py_compile tests/test_backup.py",
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v3-7",
+      "title": "Update tests/test_io_transfer.py unit tests for JSON and CSV export and import",
+      "target_file": "tests/test_io_transfer.py",
+      "verify": "python -m py_compile tests/test_io_transfer.py",
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
     },
     {
       "id": 9,
@@ -407,114 +480,44 @@
       "status": "pending"
     },
     {
-      "id": "v3-1",
-      "title": "Create tests/conftest.py with temporary data directory and populated repository fixtures",
-      "target_file": "tests/conftest.py",
-      "verify": "python -m py_compile tests/conftest.py",
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
-    },
-    {
-      "id": "v3-2",
-      "title": "Create tests/test_models.py unit tests for Task validation, enums and serialization",
-      "target_file": "tests/test_models.py",
-      "verify": "python -m py_compile tests/test_models.py",
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
-    },
-    {
-      "id": "v3-3",
-      "title": "Create tests/test_storage.py unit tests for JSON load/save and atomic write",
-      "target_file": "tests/test_storage.py",
-      "verify": "python -m py_compile tests/test_storage.py",
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
-    },
-    {
-      "id": "v3-4",
-      "title": "Create tests/test_repository.py unit tests for create, get, list, update and delete",
-      "target_file": "tests/test_repository.py",
-      "verify": "python -m py_compile tests/test_repository.py",
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
-    },
-    {
-      "id": "v3-5",
-      "title": "Create tests/test_search.py unit tests for query, priority and status filtering",
-      "target_file": "tests/test_search.py",
-      "verify": "python -m py_compile tests/test_search.py",
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
-    },
-    {
-      "id": "v3-6",
-      "title": "Create tests/test_backup.py unit tests for backup creation and recovery round-trip",
-      "target_file": "tests/test_backup.py",
-      "verify": "python -m py_compile tests/test_backup.py",
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
-    },
-    {
-      "id": "v3-7",
-      "title": "Update tests/test_io_transfer.py unit tests for JSON and CSV export and import",
-      "target_file": "tests/test_io_transfer.py",
-      "verify": "python -m py_compile tests/test_io_transfer.py",
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
-    },
-    {
       "id": "v3-8",
       "title": "Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess",
       "target_file": "tests/test_cli.py",
       "verify": "python -m py_compile tests/test_cli.py",
+      "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null,
-      "depends_on": []
+      "last_error": null
     },
     {
       "id": "v3-9",
       "title": "Create tests/test_end_to_end.py end-to-end workflow test",
       "target_file": "tests/test_end_to_end.py",
       "verify": "python -m py_compile tests/test_end_to_end.py",
+      "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null,
-      "depends_on": []
+      "last_error": null
     },
     {
       "id": "v3-10",
       "title": "Create README.md documenting installation, CLI usage, data format, backup, import/export and testing",
       "target_file": "README.md",
       "verify": "python -c \"import pathlib; assert 'TaskForge' in pathlib.Path('README.md').read_text() and len(pathlib.Path('README.md').read_text()) > 200\"",
+      "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null,
-      "depends_on": []
+      "last_error": null
     },
     {
       "id": "v3-11",
       "title": "Create .agent/verification.json manifest with end-to-end checks including pytest install and full pytest run",
       "target_file": ".agent/verification.json",
       "verify": "python -m json.tool .agent/verification.json",
+      "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null,
-      "depends_on": []
+      "last_error": null
     }
   ],
   "verification": {},
@@ -721,58 +724,36 @@
       "ts": "2026-12-21T22:07:54.010252Z"
     },
     {
-      "step": "v2-10",
-      "event": "done",
-      "duration_seconds": 19.74859,
       "attempt": 1,
+      "duration_seconds": 19.74859,
+      "event": "done",
+      "event_id": "cd053187cc2b8a073ee44eca9a89aaace20e1d46f9cd0291f9c79a937f369f06",
+      "step": "v2-10",
       "ts": "2026-12-21T22:08:44.971469Z"
     },
     {
-      "step": "v2-11",
-      "event": "done",
-      "duration_seconds": 20.390923,
       "attempt": 1,
+      "duration_seconds": 20.390923,
+      "event": "done",
+      "event_id": "6ae9d3c60aca87b0eda708a7d3e379c9fed44fcdbeec0fcc3da2900988932542",
+      "step": "v2-11",
       "ts": "2026-12-21T22:09:06.547241Z"
     },
     {
       "event": "dependency_invalidation",
-      "root_step_ids": [
-        "17",
-        "v2-19"
-      ],
+      "event_id": "537672ff3216730e74c32b1217555c3f166d793fec7e1ac55a498d5db02efc09",
       "invalidated_step_ids": [
         "20"
       ],
       "reason": "plan revised after failed or incoherent upstream work",
-      "event_id": "537672ff3216730e74c32b1217555c3f166d793fec7e1ac55a498d5db02efc09"
+      "root_step_ids": [
+        "17",
+        "v2-19"
+      ]
     },
     {
       "event": "plan_revised",
-      "plan_version": 3,
-      "replan_count": 2,
-      "trigger": {
-        "kind": "repeated_step_failure",
-        "reason": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n",
-        "failed_step_id": "17",
-        "affected_paths": [
-          "tests/test_io_transfer.py"
-        ]
-      },
-      "preserved_completed_step_ids": [
-        "1",
-        "2",
-        "3",
-        "4",
-        "5",
-        "6",
-        "7",
-        "v2-8",
-        "9",
-        "v2-9",
-        "10",
-        "v2-10",
-        "v2-11"
-      ],
+      "event_id": "11470a7767a4f7971bbff6433491c784073b1becaa736cfce05b11b4b40de73e",
       "invalidated_step_ids": [
         "17",
         "20",
@@ -790,7 +771,32 @@
         "v3-9",
         "v3-10",
         "v3-11"
-      ]
+      ],
+      "plan_version": 3,
+      "preserved_completed_step_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "v2-8",
+        "9",
+        "v2-9",
+        "10",
+        "v2-10",
+        "v2-11"
+      ],
+      "replan_count": 2,
+      "trigger": {
+        "affected_paths": [
+          "tests/test_io_transfer.py"
+        ],
+        "failed_step_id": "17",
+        "kind": "repeated_step_failure",
+        "reason": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n"
+      }
     }
   ]
 }
