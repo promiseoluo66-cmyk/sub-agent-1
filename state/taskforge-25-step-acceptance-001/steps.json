@@ -224,132 +224,84 @@
       "completed_at": "2026-12-21T22:09:06.547238Z"
     },
     {
-      "id": 17,
-      "attempts": 2,
-      "done": false,
-      "last_error": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n",
-      "status": "failed",
-      "attempt_started_at": "2026-12-21T22:09:25.999092Z",
-      "started_at": "2026-12-21T22:09:07.781828Z",
-      "duration_seconds": 33.234,
-      "attempt_completed_at": "2026-12-21T22:09:42.199433Z",
-      "verification": {
-        "exit_code": 1,
-        "passed": false,
-        "output_excerpt": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n"
-      }
-    },
-    {
-      "id": 18,
-      "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
-    },
-    {
-      "id": "v2-18",
-      "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
-    },
-    {
-      "id": 19,
-      "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
-    },
-    {
       "id": "v2-19",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
+      "last_error": null,
       "status": "pending"
     },
     {
       "id": 20,
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
+      "last_error": null,
       "status": "pending"
     },
     {
-      "id": "v2-12",
+      "id": "v3-1",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     },
     {
-      "id": "v2-20",
+      "id": "v3-2",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     },
     {
-      "id": 21,
+      "id": "v3-3",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     },
     {
-      "id": "v2-13",
+      "id": "v3-4",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     },
     {
-      "id": "v2-14",
+      "id": "v3-5",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     },
     {
-      "id": "v2-15",
+      "id": "v3-6",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     },
     {
-      "id": "v2-16",
+      "id": "v3-7",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     },
     {
-      "id": "v2-17",
+      "id": "v3-8",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     },
     {
-      "id": "v2-21",
+      "id": "v3-9",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     },
     {
-      "id": "v2-22",
+      "id": "v3-10",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     },
     {
-      "id": "v2-23",
+      "id": "v3-11",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null
     }
   ]
 }

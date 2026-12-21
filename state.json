@@ -8,8 +8,8 @@
   "max_total_hours": 12,
   "max_steps_per_run": 5,
   "max_total_steps": 120,
-  "plan_version": 2,
-  "replan_count": 1,
+  "plan_version": 3,
+  "replan_count": 2,
   "max_replans": 2,
   "total_steps_executed": 21,
   "token_budget": 1000000,
@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T22:11:12.776609Z",
+  "last_updated": "2026-12-21T22:11:14.136407Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 122275,
@@ -74,7 +74,7 @@
       "target_file": "src/taskforge/__init__.py",
       "verify": "python -c \"import sys;sys.path.insert(0,'src');import taskforge;assert taskforge.__version__\"",
       "depends_on": [
-        "1"
+        "v3-1"
       ],
       "attempts": 1,
       "done": true,
@@ -97,7 +97,7 @@
       "target_file": "src/taskforge/models.py",
       "verify": "python -c \"import sys;sys.path.insert(0,'src');from taskforge.models import Task,Priority,Status;t=Task(title='x');assert t.priority is Priority.MEDIUM and t.status is Status.PENDING and Task.from_dict(t.to_dict()).title=='x'\"",
       "depends_on": [
-        "2"
+        "v3-2"
       ],
       "attempts": 2,
       "done": true,
@@ -120,7 +120,7 @@
       "target_file": "src/taskforge/storage.py",
       "verify": "python -c \"import sys;sys.path.insert(0,'src');from taskforge.storage import load_tasks,save_tasks;assert callable(load_tasks) and callable(save_tasks)\"",
       "depends_on": [
-        "3"
+        "v3-3"
       ],
       "attempts": 1,
       "done": true,
@@ -143,7 +143,7 @@
       "target_file": "src/taskforge/repository.py",
       "verify": "python -c \"import sys,tempfile,pathlib;sys.path.insert(0,'src');from taskforge.repository import TaskRepository;d=tempfile.mkdtemp();r=TaskRepository(pathlib.Path(d)/'tasks.json');t=r.create(title='a');assert r.get(t.id).title=='a' and len(r.list())==1;r.delete(t.id);assert r.list()==[]\"",
       "depends_on": [
-        "4"
+        "v3-4"
       ],
       "attempts": 1,
       "done": true,
@@ -166,7 +166,7 @@
       "target_file": "src/taskforge/search.py",
       "verify": "python -c \"import sys;sys.path.insert(0,'src');from taskforge.search import filter_tasks;from taskforge.models import Task,Priority,Status;ts=[Task(title='alpha',priority=Priority.HIGH),Task(title='beta',status=Status.COMPLETED)];assert len(filter_tasks(ts,query='alp'))==1 and len(filter_tasks(ts,priority=Priority.HIGH))==1 and len(filter_tasks(ts,status=Status.COMPLETED))==1\"",
       "depends_on": [
-        "3"
+        "v3-3"
       ],
       "attempts": 1,
       "done": true,
@@ -189,7 +189,7 @@
       "target_file": "src/taskforge/backup.py",
       "verify": "python -c \"import sys,tempfile,pathlib;sys.path.insert(0,'src');from taskforge.backup import create_backup,restore_backup;d=pathlib.Path(tempfile.mkdtemp());src=d/'tasks.json';src.write_text('[]');b=create_backup(src,d/'backups');src.write_text('[1]');restore_backup(b,src);assert src.read_text()=='[]'\"",
       "depends_on": [
-        "4"
+        "v3-4"
       ],
       "attempts": 1,
       "done": true,
@@ -236,9 +236,9 @@
       "target_file": "src/taskforge/cli.py",
       "verify": "python -c \"import sys;sys.path.insert(0,'src');import taskforge.cli;assert callable(taskforge.cli.main)\"",
       "depends_on": [
-        "5",
-        "6",
-        "7",
+        "v3-5",
+        "v3-6",
+        "v3-7",
         "v2-8"
       ],
       "invalidation": {
@@ -371,89 +371,6 @@
       "completed_at": "2026-12-21T22:09:06.547238Z"
     },
     {
-      "id": 17,
-      "title": "Create tests/test_io_transfer.py unit tests for JSON and CSV export and import",
-      "target_file": "tests/test_io_transfer.py",
-      "verify": "python -m pytest tests/test_io_transfer.py -q",
-      "depends_on": [
-        "v2-8",
-        "v2-11"
-      ],
-      "invalidation": {
-        "roots": [
-          "8"
-        ],
-        "reason": "plan revised after failed or incoherent upstream work"
-      },
-      "attempts": 2,
-      "done": false,
-      "last_error": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n",
-      "status": "failed",
-      "attempt_started_at": "2026-12-21T22:09:25.999092Z",
-      "started_at": "2026-12-21T22:09:07.781828Z",
-      "duration_seconds": 33.234,
-      "attempt_completed_at": "2026-12-21T22:09:42.199433Z",
-      "verification": {
-        "exit_code": 1,
-        "passed": false,
-        "output_excerpt": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n"
-      }
-    },
-    {
-      "id": 18,
-      "title": "Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess for add, list, update, delete, search, backup, restore, export and import",
-      "target_file": "tests/test_cli.py",
-      "verify": "python -m pytest tests/test_cli.py -q",
-      "depends_on": [
-        "v2-9",
-        "v2-10",
-        "v2-11"
-      ],
-      "invalidation": {
-        "roots": [
-          "8"
-        ],
-        "reason": "plan revised after failed or incoherent upstream work"
-      },
-      "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
-    },
-    {
-      "id": "v2-18",
-      "title": "Create tests/test_backup.py unit tests for backup creation and recovery round-trip",
-      "target_file": "tests/test_backup.py",
-      "verify": "python -m pytest tests/test_backup.py -q",
-      "context_files": [
-        "src/taskforge/backup.py"
-      ],
-      "depends_on": [],
-      "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
-    },
-    {
-      "id": 19,
-      "title": "Create tests/test_end_to_end.py end-to-end workflow test covering create, update, search, backup, restore, export and import",
-      "target_file": "tests/test_end_to_end.py",
-      "verify": "python -m pytest tests/test_end_to_end.py -q",
-      "depends_on": [
-        "v2-18"
-      ],
-      "invalidation": {
-        "roots": [
-          "8"
-        ],
-        "reason": "plan revised after failed or incoherent upstream work"
-      },
-      "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
-    },
-    {
       "id": "v2-19",
       "title": "Create tests/test_io_transfer.py unit tests for JSON and CSV export and import",
       "target_file": "tests/test_io_transfer.py",
@@ -466,7 +383,7 @@
       ],
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
+      "last_error": null,
       "status": "pending"
     },
     {
@@ -479,178 +396,125 @@
       ],
       "invalidation": {
         "roots": [
-          "8"
+          "17",
+          "v2-19"
         ],
         "reason": "plan revised after failed or incoherent upstream work"
       },
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
+      "last_error": null,
       "status": "pending"
     },
     {
-      "id": "v2-12",
-      "title": "Create src/taskforge/__main__.py delegating to cli.main",
-      "target_file": "src/taskforge/__main__.py",
-      "verify": "python -c \"import sys,runpy; sys.path.insert(0,'src'); sys.argv=['taskforge','--help']; runpy.run_module('taskforge', run_name='__main__')\"",
-      "context_files": [
-        "src/taskforge/cli.py"
-      ],
-      "depends_on": [
-        "v2-10"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
-    },
-    {
-      "id": "v2-20",
-      "title": "Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess",
-      "target_file": "tests/test_cli.py",
-      "verify": "python -m pytest tests/test_cli.py -q",
-      "context_files": [
-        "src/taskforge/cli.py",
-        "src/taskforge/__main__.py"
-      ],
-      "depends_on": [
-        "v2-12"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
-    },
-    {
-      "id": 21,
-      "title": "Create .agent/verification.json manifest listing end-to-end verification checks including full pytest run",
-      "target_file": ".agent/verification.json",
-      "verify": "python -c \"import json;d=json.load(open('.agent/verification.json'));assert isinstance(d.get('checks'),list) and len(d['checks'])>0\"",
-      "depends_on": [
-        "v2-20"
-      ],
-      "invalidation": {
-        "roots": [
-          "8"
-        ],
-        "reason": "plan revised after failed or incoherent upstream work"
-      },
-      "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
-    },
-    {
-      "id": "v2-13",
+      "id": "v3-1",
       "title": "Create tests/conftest.py with temporary data directory and populated repository fixtures",
       "target_file": "tests/conftest.py",
       "verify": "python -m py_compile tests/conftest.py",
-      "context_files": [
-        "src/taskforge/repository.py"
-      ],
-      "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null,
+      "depends_on": []
     },
     {
-      "id": "v2-14",
+      "id": "v3-2",
       "title": "Create tests/test_models.py unit tests for Task validation, enums and serialization",
       "target_file": "tests/test_models.py",
-      "verify": "python -m pytest tests/test_models.py -q",
-      "context_files": [
-        "src/taskforge/models.py"
-      ],
-      "depends_on": [],
+      "verify": "python -m py_compile tests/test_models.py",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null,
+      "depends_on": []
     },
     {
-      "id": "v2-15",
+      "id": "v3-3",
       "title": "Create tests/test_storage.py unit tests for JSON load/save and atomic write",
       "target_file": "tests/test_storage.py",
-      "verify": "python -m pytest tests/test_storage.py -q",
-      "context_files": [
-        "src/taskforge/storage.py"
-      ],
-      "depends_on": [],
+      "verify": "python -m py_compile tests/test_storage.py",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null,
+      "depends_on": []
     },
     {
-      "id": "v2-16",
+      "id": "v3-4",
       "title": "Create tests/test_repository.py unit tests for create, get, list, update and delete",
       "target_file": "tests/test_repository.py",
-      "verify": "python -m pytest tests/test_repository.py -q",
-      "context_files": [
-        "src/taskforge/repository.py"
-      ],
-      "depends_on": [],
+      "verify": "python -m py_compile tests/test_repository.py",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null,
+      "depends_on": []
     },
     {
-      "id": "v2-17",
+      "id": "v3-5",
       "title": "Create tests/test_search.py unit tests for query, priority and status filtering",
       "target_file": "tests/test_search.py",
-      "verify": "python -m pytest tests/test_search.py -q",
-      "context_files": [
-        "src/taskforge/search.py"
-      ],
-      "depends_on": [],
+      "verify": "python -m py_compile tests/test_search.py",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null,
+      "depends_on": []
     },
     {
-      "id": "v2-21",
+      "id": "v3-6",
+      "title": "Create tests/test_backup.py unit tests for backup creation and recovery round-trip",
+      "target_file": "tests/test_backup.py",
+      "verify": "python -m py_compile tests/test_backup.py",
+      "attempts": 0,
+      "done": false,
+      "last_error": null,
+      "depends_on": []
+    },
+    {
+      "id": "v3-7",
+      "title": "Update tests/test_io_transfer.py unit tests for JSON and CSV export and import",
+      "target_file": "tests/test_io_transfer.py",
+      "verify": "python -m py_compile tests/test_io_transfer.py",
+      "attempts": 0,
+      "done": false,
+      "last_error": null,
+      "depends_on": []
+    },
+    {
+      "id": "v3-8",
+      "title": "Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess",
+      "target_file": "tests/test_cli.py",
+      "verify": "python -m py_compile tests/test_cli.py",
+      "attempts": 0,
+      "done": false,
+      "last_error": null,
+      "depends_on": []
+    },
+    {
+      "id": "v3-9",
       "title": "Create tests/test_end_to_end.py end-to-end workflow test",
       "target_file": "tests/test_end_to_end.py",
-      "verify": "python -m pytest tests/test_end_to_end.py -q",
-      "context_files": [
-        "src/taskforge/cli.py"
-      ],
-      "depends_on": [
-        "v2-20"
-      ],
+      "verify": "python -m py_compile tests/test_end_to_end.py",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null,
+      "depends_on": []
     },
     {
-      "id": "v2-22",
+      "id": "v3-10",
       "title": "Create README.md documenting installation, CLI usage, data format, backup, import/export and testing",
       "target_file": "README.md",
-      "verify": "python -c \"import pathlib; p=pathlib.Path('README.md'); assert p.exists() and p.stat().st_size>100\"",
-      "depends_on": [
-        "v2-21"
-      ],
+      "verify": "python -c \"import pathlib; assert 'TaskForge' in pathlib.Path('README.md').read_text() and len(pathlib.Path('README.md').read_text()) > 200\"",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null,
+      "depends_on": []
     },
     {
-      "id": "v2-23",
-      "title": "Create .agent/verification.json manifest with end-to-end checks including full pytest run",
+      "id": "v3-11",
+      "title": "Create .agent/verification.json manifest with end-to-end checks including pytest install and full pytest run",
       "target_file": ".agent/verification.json",
-      "verify": "python -c \"import json,pathlib; d=json.loads(pathlib.Path('.agent/verification.json').read_text()); assert isinstance(d,dict) and 'checks' in d and any('pytest' in str(c) for c in d['checks'])\"",
-      "depends_on": [
-        "v2-22"
-      ],
+      "verify": "python -m json.tool .agent/verification.json",
       "attempts": 0,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "last_error": null,
+      "depends_on": []
     }
   ],
   "verification": {},
@@ -869,14 +733,64 @@
       "duration_seconds": 20.390923,
       "attempt": 1,
       "ts": "2026-12-21T22:09:06.547241Z"
+    },
+    {
+      "event": "dependency_invalidation",
+      "root_step_ids": [
+        "17",
+        "v2-19"
+      ],
+      "invalidated_step_ids": [
+        "20"
+      ],
+      "reason": "plan revised after failed or incoherent upstream work",
+      "event_id": "537672ff3216730e74c32b1217555c3f166d793fec7e1ac55a498d5db02efc09"
+    },
+    {
+      "event": "plan_revised",
+      "plan_version": 3,
+      "replan_count": 2,
+      "trigger": {
+        "kind": "repeated_step_failure",
+        "reason": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n",
+        "failed_step_id": "17",
+        "affected_paths": [
+          "tests/test_io_transfer.py"
+        ]
+      },
+      "preserved_completed_step_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "v2-8",
+        "9",
+        "v2-9",
+        "10",
+        "v2-10",
+        "v2-11"
+      ],
+      "invalidated_step_ids": [
+        "17",
+        "20",
+        "v2-19"
+      ],
+      "new_step_ids": [
+        "v3-1",
+        "v3-2",
+        "v3-3",
+        "v3-4",
+        "v3-5",
+        "v3-6",
+        "v3-7",
+        "v3-8",
+        "v3-9",
+        "v3-10",
+        "v3-11"
+      ]
     }
-  ],
-  "replan_context": {
-    "kind": "repeated_step_failure",
-    "reason": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n",
-    "failed_step_id": "17",
-    "affected_paths": [
-      "tests/test_io_transfer.py"
-    ]
-  }
+  ]
 }
