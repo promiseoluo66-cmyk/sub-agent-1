@@ -16,6 +16,19 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("DEFAULT_MAX_STEPS_PER_RUN = 2", preflight)
         self.assertIn("MAX_STEPS_PER_RUN = 5", preflight)
 
+    def test_manual_dispatch_supports_a_single_budgeted_initial_task(self):
+        workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
+        self.assertIn("- run_task", workflow)
+        self.assertIn("- resume_blocked", workflow)
+        self.assertIn('default: "1000000"', workflow)
+        self.assertIn('default: "60"', workflow)
+        self.assertIn("TASK: ${{ github.event.client_payload.task || inputs.task || '' }}", workflow)
+        self.assertIn("PROJECT_ID: ${{ github.event.client_payload.project_id || inputs.project_id || '' }}", workflow)
+        self.assertIn("MAX_TOKENS: ${{ github.event.client_payload.max_tokens || inputs.max_tokens || '3000000' }}", workflow)
+        self.assertIn("MAX_LLM_CALLS: ${{ github.event.client_payload.max_llm_calls || inputs.max_llm_calls || '60' }}", workflow)
+        self.assertIn("if state.get(\"task_id\") == TASK_ID:", Path("worker_loop.py").read_text(encoding="utf-8"))
+        self.assertIn("ignoring duplicate run_task for terminal task", Path("worker_loop.py").read_text(encoding="utf-8"))
+
     def test_project_files_use_b2_and_git_commits_only_task_state(self):
         workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
         self.assertIn("pip install requests openai boto3", workflow)
@@ -26,7 +39,7 @@ class WorkflowContractTests(unittest.TestCase):
             self.assertIn(f"{secret}: ${{{{ secrets.{secret} }}}}", workflow)
         self.assertIn("git add -- state.json state/", workflow)
         self.assertNotIn("git add -A", workflow)
-        self.assertIn("PROJECT_ID: ${{ github.event.client_payload.project_id || '' }}", workflow)
+        self.assertIn("PROJECT_ID: ${{ github.event.client_payload.project_id || inputs.project_id || '' }}", workflow)
         self.assertIn('"project_id": state.get("project_id")', Path("worker_loop.py").read_text(encoding="utf-8"))
 
     def test_final_report_uses_a_real_multiline_output_delimiter(self):

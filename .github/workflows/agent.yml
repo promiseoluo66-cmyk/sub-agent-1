@@ -5,14 +5,34 @@ on:
   workflow_dispatch:
     inputs:
       event:
-        description: Recovery operation to execute
+        description: Start a new task or recover an existing blocked task
         required: true
+        default: run_task
         type: choice
         options:
+          - run_task
           - resume_blocked
       task_id:
-        description: Exact task ID already persisted in partitioned state (or migrated legacy state.json)
+        description: Stable task ID; must match the repository's PRE_RUN_TEST_TASK_ID for the five-step test override
         required: true
+        type: string
+      project_id:
+        description: Stable B2 project workspace ID
+        required: true
+        type: string
+      task:
+        description: Complete project brief (required for run_task; ignored for resume_blocked)
+        required: false
+        type: string
+      max_tokens:
+        description: Task-wide token ceiling
+        required: true
+        default: "1000000"
+        type: string
+      max_llm_calls:
+        description: Task-wide LLM call ceiling
+        required: true
+        default: "60"
         type: string
 concurrency:
   group: sub-agent-${{ github.repository }}
@@ -48,9 +68,9 @@ jobs:
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
           REPO_OWNER: ${{ github.repository_owner }}
-          TASK: ${{ github.event.client_payload.task || '' }}
+          TASK: ${{ github.event.client_payload.task || inputs.task || '' }}
           TASK_ID: ${{ github.event.client_payload.task_id || inputs.task_id || '' }}
-          PROJECT_ID: ${{ github.event.client_payload.project_id || '' }}
+          PROJECT_ID: ${{ github.event.client_payload.project_id || inputs.project_id || '' }}
           B2_ACCESS_KEY_ID: ${{ secrets.B2_ACCESS_KEY_ID }}
           B2_SECRET_ACCESS_KEY: ${{ secrets.B2_SECRET_ACCESS_KEY }}
           B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
@@ -62,8 +82,8 @@ jobs:
           # The worker applies this override only when TASK_ID exactly matches the allowlisted test task ID.
           PRE_RUN_TEST_TASK_ID: ${{ vars.PRE_RUN_TEST_TASK_ID || '' }}
           PRE_RUN_TEST_MAX_STEPS_PER_RUN: ${{ vars.PRE_RUN_TEST_MAX_STEPS_PER_RUN || '2' }}
-          MAX_LLM_CALLS: ${{ github.event.client_payload.max_llm_calls || '60' }}
-          MAX_TOKENS: ${{ github.event.client_payload.max_tokens || '3000000' }}
+          MAX_LLM_CALLS: ${{ github.event.client_payload.max_llm_calls || inputs.max_llm_calls || '60' }}
+          MAX_TOKENS: ${{ github.event.client_payload.max_tokens || inputs.max_tokens || '3000000' }}
           MAX_CONTEXT_TOKENS: ${{ github.event.client_payload.max_context_tokens || '12000' }}
           MAX_CONTEXT_CHARS: ${{ github.event.client_payload.max_context_chars || '48000' }}
           MAX_CONTEXT_FILE_CHARS: ${{ github.event.client_payload.max_context_file_chars || '12000' }}
