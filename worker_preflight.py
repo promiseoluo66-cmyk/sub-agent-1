@@ -1,9 +1,9 @@
 """Deterministic, bounded configuration checks for worker pre-run readiness."""
 
 MAX_PLAN_STEPS = 25
-DEFAULT_MAX_RUN_SECONDS = 18_000
+DEFAULT_MAX_RUN_SECONDS = 5_400
 MIN_MAX_RUN_SECONDS = 60
-MAX_MAX_RUN_SECONDS = 19_800
+MAX_MAX_RUN_SECONDS = 6_600
 DEFAULT_MAX_STEPS_PER_RUN = 2
 MAX_STEPS_PER_RUN = 5
 
