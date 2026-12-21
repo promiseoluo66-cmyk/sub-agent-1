@@ -58,7 +58,7 @@ def _safe_environment():
     return allowed
 
 
-def run_isolated_command(command, timeout, cwd=None, max_output_chars=5000):
+def run_isolated_command(command, timeout, cwd=None, max_output_chars=5000, env=None):
     """Execute argv without a shell, strip credentials, and kill the full process group."""
     if not isinstance(command, str) or not command.strip():
         raise ValueError("verification command must be a non-empty string")
@@ -70,7 +70,7 @@ def run_isolated_command(command, timeout, cwd=None, max_output_chars=5000):
         raise ValueError("shell operators are not permitted in verification commands; use a single executable")
     if os.name == "nt":
         process = subprocess.Popen(
-            argv, cwd=cwd, env=_safe_environment(), stdout=subprocess.PIPE,
+            argv, cwd=cwd, env=(dict(env) if env is not None else _safe_environment()), stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
         )
     else:
