@@ -15,7 +15,7 @@ def planner_response_is_empty(content):
 
 def planner_output_token_limit(attempt, previous_finish_reason=None):
     """Expand the single bounded retry only when the provider reports length."""
-    if int(attempt) > 1 and previous_finish_reason == "length":
+    if int(attempt) == 2 and previous_finish_reason == "length":
         return PLANNER_RETRY_MAX_OUTPUT_TOKENS
     return PLANNER_MAX_OUTPUT_TOKENS
 
