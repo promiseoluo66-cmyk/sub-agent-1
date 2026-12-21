@@ -140,10 +140,12 @@
     },
     {
       "id": 9,
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "status": "running",
+      "attempt_started_at": "2026-12-21T22:06:13.911291Z",
+      "started_at": "2026-12-21T22:06:13.911291Z"
     },
     {
       "id": "v2-9",
