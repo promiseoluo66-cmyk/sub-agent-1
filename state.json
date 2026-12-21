@@ -10,11 +10,19 @@
       "target_file": "hello.py",
       "verify": "python3 -c \"import subprocess,sys; out=subprocess.check_output([sys.executable,'hello.py']); sys.exit(0 if out==b'hello\\n' else 1)\"",
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null,
-      "status": "running",
+      "status": "completed",
       "attempt_started_at": "2026-12-21T17:33:23.531908Z",
-      "started_at": "2026-12-21T17:33:23.531908Z"
+      "started_at": "2026-12-21T17:33:23.531908Z",
+      "duration_seconds": 6.148,
+      "attempt_completed_at": "2026-12-21T17:33:29.680337Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": ""
+      },
+      "completed_at": "2026-12-21T17:33:29.680564Z"
     }
   ],
   "max_step_retries": 2,
@@ -33,9 +41,17 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:33:13.976983Z",
-  "last_updated": "2026-12-21T17:33:27.322940Z",
+  "last_updated": "2026-12-21T17:33:29.681164Z",
   "blocked_reason": null,
-  "history": [],
+  "history": [
+    {
+      "step": 1,
+      "event": "done",
+      "duration_seconds": 6.148393,
+      "attempt": 1,
+      "ts": "2026-12-21T17:33:29.680567Z"
+    }
+  ],
   "token_usage": {
     "input": 1375,
     "output": 262

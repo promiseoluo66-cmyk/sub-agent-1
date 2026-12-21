@@ -5,11 +5,19 @@
     {
       "id": 1,
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null,
-      "status": "running",
+      "status": "completed",
       "attempt_started_at": "2026-12-21T17:33:23.531908Z",
-      "started_at": "2026-12-21T17:33:23.531908Z"
+      "started_at": "2026-12-21T17:33:23.531908Z",
+      "duration_seconds": 6.148,
+      "attempt_completed_at": "2026-12-21T17:33:29.680337Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": ""
+      },
+      "completed_at": "2026-12-21T17:33:29.680564Z"
     }
   ]
 }
