@@ -56,11 +56,19 @@
     {
       "id": "v3-2",
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null,
-      "status": "running",
+      "status": "completed",
       "attempt_started_at": "2026-12-21T22:11:58.223513Z",
-      "started_at": "2026-12-21T22:11:58.223513Z"
+      "started_at": "2026-12-21T22:11:58.223513Z",
+      "duration_seconds": 18.697,
+      "attempt_completed_at": "2026-12-21T22:12:16.920732Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": ""
+      },
+      "completed_at": "2026-12-21T22:12:16.920748Z"
     },
     {
       "id": 3,
