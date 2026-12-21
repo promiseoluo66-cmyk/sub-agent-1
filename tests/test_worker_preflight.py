@@ -8,6 +8,7 @@ from worker_preflight import (
     MAX_STEPS_PER_RUN,
     parse_max_run_seconds,
     parse_max_steps_per_run,
+    resolve_max_steps_per_run,
     validate_plan_size,
 )
 
@@ -43,6 +44,22 @@ class WorkerPreflightTests(unittest.TestCase):
 
     def test_steps_per_run_allows_bounded_five_step_test_override(self):
         self.assertEqual(parse_max_steps_per_run("5"), MAX_STEPS_PER_RUN)
+
+    def test_ordinary_tasks_cannot_receive_five_step_override(self):
+        self.assertEqual(
+            resolve_max_steps_per_run("ordinary-task", "pre-run-task", "5"),
+            DEFAULT_MAX_STEPS_PER_RUN,
+        )
+        self.assertEqual(
+            resolve_max_steps_per_run("pre-run-task", "", "5"),
+            DEFAULT_MAX_STEPS_PER_RUN,
+        )
+
+    def test_allowlisted_pre_run_task_receives_bounded_override(self):
+        self.assertEqual(
+            resolve_max_steps_per_run("pre-run-task", "pre-run-task", "5"),
+            MAX_STEPS_PER_RUN,
+        )
 
     def test_steps_per_run_rejects_unbounded_or_invalid_values(self):
         for value in ("bad", "0", "6", "40"):
