@@ -380,6 +380,7 @@ def planner(state, max_attempts=2, root=None):
         finish_reason = None
         prompt_tokens = None
         completion_tokens = None
+        out = None
         try:
             messages = [
                 {"role": "system", "content": PLANNER_SYSTEM},
