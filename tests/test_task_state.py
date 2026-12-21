@@ -207,5 +207,63 @@ class PartitionedTaskStateTests(unittest.TestCase):
             self.assertEqual(resumed["steps"][1]["status"], "running")
 
 
+    def test_explicit_task_load_ignores_another_tasks_active_pointer(self):
+        with tempfile.TemporaryDirectory() as root:
+            taskforge = {
+                "task_id": "taskforge-25-step-acceptance-001",
+                "goal": "resume TaskForge",
+                "status": "blocked",
+                "steps": [],
+                "llm_calls_used": 1,
+            }
+            smoke = {
+                "task_id": "planner-smoke-001",
+                "goal": "unrelated smoke test",
+                "status": "completed",
+                "steps": [],
+            }
+            save_partitioned_state(taskforge, root)
+            save_partitioned_state(smoke, root)
+
+            restored = load_task_state(taskforge["task_id"], root)
+
+            self.assertEqual(restored["task_id"], taskforge["task_id"])
+            self.assertEqual(restored["goal"], "resume TaskForge")
+            self.assertEqual(restored["status"], "blocked")
+            self.assertEqual(restored["llm_calls_used"], 1)
+            pointer = json.loads(
+                Path(root, "state", "current.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(pointer["task_id"], "planner-smoke-001")
+
+    def test_explicit_task_load_does_not_fall_back_to_unrelated_active_task(self):
+        with tempfile.TemporaryDirectory() as root:
+            save_partitioned_state({
+                "task_id": "planner-smoke-001",
+                "goal": "unrelated smoke test",
+                "status": "completed",
+                "steps": [],
+            }, root)
+
+            restored = load_task_state("taskforge-25-step-acceptance-001", root)
+
+            self.assertIsNone(restored)
+
+    def test_explicit_task_load_migrates_matching_legacy_checkpoint_only(self):
+        with tempfile.TemporaryDirectory() as root:
+            legacy = {
+                "task_id": "legacy-task",
+                "goal": "resume legacy task",
+                "status": "blocked",
+                "steps": [],
+            }
+            Path(root, "state.json").write_text(json.dumps(legacy), encoding="utf-8")
+
+            restored = load_task_state("legacy-task", root)
+
+            self.assertEqual(restored["task_id"], "legacy-task")
+            self.assertEqual(load_partitioned_state("legacy-task", root)["status"], "blocked")
+
+
 if __name__ == "__main__":
     unittest.main()
