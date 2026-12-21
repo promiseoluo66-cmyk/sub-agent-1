@@ -1,4 +1,4 @@
-"""Secure, manifest-first dependency provisioning for isolated project workspaces."""
+"""Secure manifest-first provisioning with credential-free installers and pinned adaptive recovery."""
 from __future__ import annotations
 
 import hashlib
