@@ -11,14 +11,14 @@
   "plan_version": 2,
   "replan_count": 1,
   "max_replans": 2,
-  "total_steps_executed": 17,
+  "total_steps_executed": 18,
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 21,
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T22:07:55.545953Z",
+  "last_updated": "2026-12-21T22:08:25.223179Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 84862,
@@ -332,10 +332,12 @@
         "src/taskforge/search.py"
       ],
       "depends_on": [],
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "status": "running",
+      "attempt_started_at": "2026-12-21T22:08:25.222615Z",
+      "started_at": "2026-12-21T22:08:25.222615Z"
     },
     {
       "id": "v2-11",
@@ -789,6 +791,7 @@
     },
     {
       "event": "blocked_task_reconciled",
+      "event_id": "5e206e848b1fcb368bfba0e60fbd02d6c3cc862a411173a36eb69806278aa723",
       "verified_steps": [
         1,
         2,
@@ -800,31 +803,35 @@
       ]
     },
     {
-      "step": "v2-8",
-      "event": "done",
-      "duration_seconds": 43.806826,
       "attempt": 1,
+      "duration_seconds": 43.806826,
+      "event": "done",
+      "event_id": "8f5d9ff13f08061ce8388c88d894cf95e00c91d45779765f1e7508d99d7d0e5b",
+      "step": "v2-8",
       "ts": "2026-12-21T22:06:12.675656Z"
     },
     {
-      "step": 9,
-      "event": "done",
-      "duration_seconds": 21.428997,
       "attempt": 2,
+      "duration_seconds": 21.428997,
+      "event": "done",
+      "event_id": "dbcae1afd72b0f6d4acc430ff357b96e25ae59c328ca74bb8ffdc59dc1a247df",
+      "step": 9,
       "ts": "2026-12-21T22:07:30.421894Z"
     },
     {
-      "step": "v2-9",
-      "event": "done",
-      "duration_seconds": 13.164919,
       "attempt": 1,
+      "duration_seconds": 13.164919,
+      "event": "done",
+      "event_id": "536e92dccdbe5473f7ecedf4ace123792b9c9c0cfb276feb2e2c80e143a4787d",
+      "step": "v2-9",
       "ts": "2026-12-21T22:07:44.971229Z"
     },
     {
-      "step": 10,
-      "event": "done",
-      "duration_seconds": 7.602502,
       "attempt": 1,
+      "duration_seconds": 7.602502,
+      "event": "done",
+      "event_id": "780da7684cefcd147697d4aa3086f713c20d218248581ffcc452ed130b356de2",
+      "step": 10,
       "ts": "2026-12-21T22:07:54.010252Z"
     }
   ]
