@@ -11,14 +11,14 @@
   "plan_version": 2,
   "replan_count": 1,
   "max_replans": 2,
-  "total_steps_executed": 10,
+  "total_steps_executed": 11,
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 14,
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:35:05.017240Z",
+  "last_updated": "2026-12-21T21:35:34.174694Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 40950,
@@ -44,7 +44,7 @@
     "estimated_context_tokens": 3395,
     "inventory_files": 7
   },
-  "task_id": "taskforge-25-step-acceptance-001",
   "coherence_report": null,
+  "task_id": "taskforge-25-step-acceptance-001",
   "schema_version": 1
 }

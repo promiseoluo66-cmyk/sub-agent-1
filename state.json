@@ -11,14 +11,14 @@
   "plan_version": 2,
   "replan_count": 1,
   "max_replans": 2,
-  "total_steps_executed": 10,
+  "total_steps_executed": 11,
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 14,
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:35:05.017240Z",
+  "last_updated": "2026-12-21T21:35:34.174694Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 40950,
@@ -44,6 +44,7 @@
     "estimated_context_tokens": 3395,
     "inventory_files": 7
   },
+  "coherence_report": null,
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
     {
@@ -51,6 +52,7 @@
       "title": "Create pyproject.toml with project metadata, pytest pythonpath=src, and taskforge console script entry point",
       "target_file": "pyproject.toml",
       "verify": "python -c \"import tomllib;d=tomllib.load(open('pyproject.toml','rb'));assert 'project' in d and 'scripts' in d['project']\"",
+      "depends_on": [],
       "attempts": 1,
       "done": true,
       "last_error": null,
@@ -64,8 +66,7 @@
         "passed": true,
         "output_excerpt": ""
       },
-      "completed_at": "2026-12-21T21:30:16.500465Z",
-      "depends_on": []
+      "completed_at": "2026-12-21T21:30:16.500465Z"
     },
     {
       "id": 2,
@@ -206,6 +207,22 @@
       "completed_at": "2026-12-21T21:33:14.570974Z"
     },
     {
+      "id": "v2-8",
+      "title": "Create src/taskforge/io_transfer.py with JSON export_tasks and import_tasks",
+      "target_file": "src/taskforge/io_transfer.py",
+      "verify": "python -c \"import sys,tempfile,pathlib; sys.path.insert(0,'src'); from taskforge.models import Task; from taskforge.io_transfer import export_tasks,import_tasks; d=pathlib.Path(tempfile.mkdtemp()); p=d/'t.json'; t=Task(title='x'); export_tasks([t],p); r=import_tasks(p); assert len(r)==1 and r[0].title=='x'\"",
+      "context_files": [
+        "src/taskforge/models.py"
+      ],
+      "depends_on": [],
+      "attempts": 1,
+      "done": false,
+      "last_error": null,
+      "status": "running",
+      "attempt_started_at": "2026-12-21T21:35:34.174185Z",
+      "started_at": "2026-12-21T21:35:34.174185Z"
+    },
+    {
       "id": 9,
       "title": "Create src/taskforge/cli.py with argparse subcommands add, list, show, update, delete, search, backup, restore, export, import",
       "target_file": "src/taskforge/cli.py",
@@ -216,146 +233,16 @@
         "7",
         "v2-8"
       ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "status": "pending",
       "invalidation": {
         "roots": [
           "8"
         ],
         "reason": "plan revised after failed or incoherent upstream work"
-      }
-    },
-    {
-      "id": 10,
-      "title": "Create src/taskforge/__main__.py delegating to cli.main so python -m taskforge works",
-      "target_file": "src/taskforge/__main__.py",
-      "verify": "python -m py_compile src/taskforge/__main__.py",
-      "depends_on": [
-        "v2-9"
-      ],
+      },
       "attempts": 0,
       "done": false,
       "last_error": null,
-      "status": "pending",
-      "invalidation": {
-        "roots": [
-          "8"
-        ],
-        "reason": "plan revised after failed or incoherent upstream work"
-      }
-    },
-    {
-      "id": 17,
-      "title": "Create tests/test_io_transfer.py unit tests for JSON and CSV export and import",
-      "target_file": "tests/test_io_transfer.py",
-      "verify": "python -m pytest tests/test_io_transfer.py -q",
-      "depends_on": [
-        "v2-8",
-        "v2-11"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "status": "pending",
-      "invalidation": {
-        "roots": [
-          "8"
-        ],
-        "reason": "plan revised after failed or incoherent upstream work"
-      }
-    },
-    {
-      "id": 18,
-      "title": "Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess for add, list, update, delete, search, backup, restore, export and import",
-      "target_file": "tests/test_cli.py",
-      "verify": "python -m pytest tests/test_cli.py -q",
-      "depends_on": [
-        "v2-9",
-        "v2-10",
-        "v2-11"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "status": "pending",
-      "invalidation": {
-        "roots": [
-          "8"
-        ],
-        "reason": "plan revised after failed or incoherent upstream work"
-      }
-    },
-    {
-      "id": 19,
-      "title": "Create tests/test_end_to_end.py end-to-end workflow test covering create, update, search, backup, restore, export and import",
-      "target_file": "tests/test_end_to_end.py",
-      "verify": "python -m pytest tests/test_end_to_end.py -q",
-      "depends_on": [
-        "v2-18"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "status": "pending",
-      "invalidation": {
-        "roots": [
-          "8"
-        ],
-        "reason": "plan revised after failed or incoherent upstream work"
-      }
-    },
-    {
-      "id": 20,
-      "title": "Create README.md documenting installation, CLI usage, data format, backup, import/export and testing",
-      "target_file": "README.md",
-      "verify": "python -c \"import pathlib;t=pathlib.Path('README.md').read_text();assert len(t)>300 and 'taskforge' in t.lower()\"",
-      "depends_on": [
-        "v2-19"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "status": "pending",
-      "invalidation": {
-        "roots": [
-          "8"
-        ],
-        "reason": "plan revised after failed or incoherent upstream work"
-      }
-    },
-    {
-      "id": 21,
-      "title": "Create .agent/verification.json manifest listing end-to-end verification checks including full pytest run",
-      "target_file": ".agent/verification.json",
-      "verify": "python -c \"import json;d=json.load(open('.agent/verification.json'));assert isinstance(d.get('checks'),list) and len(d['checks'])>0\"",
-      "depends_on": [
-        "v2-20"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "status": "pending",
-      "invalidation": {
-        "roots": [
-          "8"
-        ],
-        "reason": "plan revised after failed or incoherent upstream work"
-      }
-    },
-    {
-      "id": "v2-8",
-      "title": "Create src/taskforge/io_transfer.py with JSON export_tasks and import_tasks",
-      "target_file": "src/taskforge/io_transfer.py",
-      "verify": "python -c \"import sys,tempfile,pathlib; sys.path.insert(0,'src'); from taskforge.models import Task; from taskforge.io_transfer import export_tasks,import_tasks; d=pathlib.Path(tempfile.mkdtemp()); p=d/'t.json'; t=Task(title='x'); export_tasks([t],p); r=import_tasks(p); assert len(r)==1 and r[0].title=='x'\"",
-      "context_files": [
-        "src/taskforge/models.py"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
+      "status": "pending"
     },
     {
       "id": "v2-9",
@@ -373,6 +260,25 @@
       "last_error": null
     },
     {
+      "id": 10,
+      "title": "Create src/taskforge/__main__.py delegating to cli.main so python -m taskforge works",
+      "target_file": "src/taskforge/__main__.py",
+      "verify": "python -m py_compile src/taskforge/__main__.py",
+      "depends_on": [
+        "v2-9"
+      ],
+      "invalidation": {
+        "roots": [
+          "8"
+        ],
+        "reason": "plan revised after failed or incoherent upstream work"
+      },
+      "attempts": 0,
+      "done": false,
+      "last_error": null,
+      "status": "pending"
+    },
+    {
       "id": "v2-10",
       "title": "Create src/taskforge/cli.py with argparse parser and core subcommands add, list, show, update, delete, search",
       "target_file": "src/taskforge/cli.py",
@@ -381,10 +287,10 @@
         "src/taskforge/repository.py",
         "src/taskforge/search.py"
       ],
+      "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null,
-      "depends_on": []
+      "last_error": null
     },
     {
       "id": "v2-11",
@@ -404,84 +310,45 @@
       "last_error": null
     },
     {
-      "id": "v2-12",
-      "title": "Create src/taskforge/__main__.py delegating to cli.main",
-      "target_file": "src/taskforge/__main__.py",
-      "verify": "python -c \"import sys,runpy; sys.path.insert(0,'src'); sys.argv=['taskforge','--help']; runpy.run_module('taskforge', run_name='__main__')\"",
-      "context_files": [
-        "src/taskforge/cli.py"
-      ],
+      "id": 17,
+      "title": "Create tests/test_io_transfer.py unit tests for JSON and CSV export and import",
+      "target_file": "tests/test_io_transfer.py",
+      "verify": "python -m pytest tests/test_io_transfer.py -q",
       "depends_on": [
-        "v2-10"
+        "v2-8",
+        "v2-11"
       ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": "v2-13",
-      "title": "Create tests/conftest.py with temporary data directory and populated repository fixtures",
-      "target_file": "tests/conftest.py",
-      "verify": "python -m py_compile tests/conftest.py",
-      "context_files": [
-        "src/taskforge/repository.py"
-      ],
+      "invalidation": {
+        "roots": [
+          "8"
+        ],
+        "reason": "plan revised after failed or incoherent upstream work"
+      },
       "attempts": 0,
       "done": false,
       "last_error": null,
-      "depends_on": []
+      "status": "pending"
     },
     {
-      "id": "v2-14",
-      "title": "Create tests/test_models.py unit tests for Task validation, enums and serialization",
-      "target_file": "tests/test_models.py",
-      "verify": "python -m pytest tests/test_models.py -q",
-      "context_files": [
-        "src/taskforge/models.py"
+      "id": 18,
+      "title": "Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess for add, list, update, delete, search, backup, restore, export and import",
+      "target_file": "tests/test_cli.py",
+      "verify": "python -m pytest tests/test_cli.py -q",
+      "depends_on": [
+        "v2-9",
+        "v2-10",
+        "v2-11"
       ],
+      "invalidation": {
+        "roots": [
+          "8"
+        ],
+        "reason": "plan revised after failed or incoherent upstream work"
+      },
       "attempts": 0,
       "done": false,
       "last_error": null,
-      "depends_on": []
-    },
-    {
-      "id": "v2-15",
-      "title": "Create tests/test_storage.py unit tests for JSON load/save and atomic write",
-      "target_file": "tests/test_storage.py",
-      "verify": "python -m pytest tests/test_storage.py -q",
-      "context_files": [
-        "src/taskforge/storage.py"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
-    },
-    {
-      "id": "v2-16",
-      "title": "Create tests/test_repository.py unit tests for create, get, list, update and delete",
-      "target_file": "tests/test_repository.py",
-      "verify": "python -m pytest tests/test_repository.py -q",
-      "context_files": [
-        "src/taskforge/repository.py"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
-    },
-    {
-      "id": "v2-17",
-      "title": "Create tests/test_search.py unit tests for query, priority and status filtering",
-      "target_file": "tests/test_search.py",
-      "verify": "python -m pytest tests/test_search.py -q",
-      "context_files": [
-        "src/taskforge/search.py"
-      ],
-      "attempts": 0,
-      "done": false,
-      "last_error": null,
-      "depends_on": []
+      "status": "pending"
     },
     {
       "id": "v2-18",
@@ -491,10 +358,29 @@
       "context_files": [
         "src/taskforge/backup.py"
       ],
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 19,
+      "title": "Create tests/test_end_to_end.py end-to-end workflow test covering create, update, search, backup, restore, export and import",
+      "target_file": "tests/test_end_to_end.py",
+      "verify": "python -m pytest tests/test_end_to_end.py -q",
+      "depends_on": [
+        "v2-18"
+      ],
+      "invalidation": {
+        "roots": [
+          "8"
+        ],
+        "reason": "plan revised after failed or incoherent upstream work"
+      },
       "attempts": 0,
       "done": false,
       "last_error": null,
-      "depends_on": []
+      "status": "pending"
     },
     {
       "id": "v2-19",
@@ -512,6 +398,40 @@
       "last_error": null
     },
     {
+      "id": 20,
+      "title": "Create README.md documenting installation, CLI usage, data format, backup, import/export and testing",
+      "target_file": "README.md",
+      "verify": "python -c \"import pathlib;t=pathlib.Path('README.md').read_text();assert len(t)>300 and 'taskforge' in t.lower()\"",
+      "depends_on": [
+        "v2-19"
+      ],
+      "invalidation": {
+        "roots": [
+          "8"
+        ],
+        "reason": "plan revised after failed or incoherent upstream work"
+      },
+      "attempts": 0,
+      "done": false,
+      "last_error": null,
+      "status": "pending"
+    },
+    {
+      "id": "v2-12",
+      "title": "Create src/taskforge/__main__.py delegating to cli.main",
+      "target_file": "src/taskforge/__main__.py",
+      "verify": "python -c \"import sys,runpy; sys.path.insert(0,'src'); sys.argv=['taskforge','--help']; runpy.run_module('taskforge', run_name='__main__')\"",
+      "context_files": [
+        "src/taskforge/cli.py"
+      ],
+      "depends_on": [
+        "v2-10"
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
       "id": "v2-20",
       "title": "Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess",
       "target_file": "tests/test_cli.py",
@@ -523,6 +443,90 @@
       "depends_on": [
         "v2-12"
       ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 21,
+      "title": "Create .agent/verification.json manifest listing end-to-end verification checks including full pytest run",
+      "target_file": ".agent/verification.json",
+      "verify": "python -c \"import json;d=json.load(open('.agent/verification.json'));assert isinstance(d.get('checks'),list) and len(d['checks'])>0\"",
+      "depends_on": [
+        "v2-20"
+      ],
+      "invalidation": {
+        "roots": [
+          "8"
+        ],
+        "reason": "plan revised after failed or incoherent upstream work"
+      },
+      "attempts": 0,
+      "done": false,
+      "last_error": null,
+      "status": "pending"
+    },
+    {
+      "id": "v2-13",
+      "title": "Create tests/conftest.py with temporary data directory and populated repository fixtures",
+      "target_file": "tests/conftest.py",
+      "verify": "python -m py_compile tests/conftest.py",
+      "context_files": [
+        "src/taskforge/repository.py"
+      ],
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-14",
+      "title": "Create tests/test_models.py unit tests for Task validation, enums and serialization",
+      "target_file": "tests/test_models.py",
+      "verify": "python -m pytest tests/test_models.py -q",
+      "context_files": [
+        "src/taskforge/models.py"
+      ],
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-15",
+      "title": "Create tests/test_storage.py unit tests for JSON load/save and atomic write",
+      "target_file": "tests/test_storage.py",
+      "verify": "python -m pytest tests/test_storage.py -q",
+      "context_files": [
+        "src/taskforge/storage.py"
+      ],
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-16",
+      "title": "Create tests/test_repository.py unit tests for create, get, list, update and delete",
+      "target_file": "tests/test_repository.py",
+      "verify": "python -m pytest tests/test_repository.py -q",
+      "context_files": [
+        "src/taskforge/repository.py"
+      ],
+      "depends_on": [],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-17",
+      "title": "Create tests/test_search.py unit tests for query, priority and status filtering",
+      "target_file": "tests/test_search.py",
+      "verify": "python -m pytest tests/test_search.py -q",
+      "context_files": [
+        "src/taskforge/search.py"
+      ],
+      "depends_on": [],
       "attempts": 0,
       "done": false,
       "last_error": null
@@ -620,31 +624,32 @@
       "ts": "2026-12-21T21:31:56.509273Z"
     },
     {
-      "step": 5,
-      "event": "done",
-      "duration_seconds": 13.159852,
       "attempt": 1,
+      "duration_seconds": 13.159852,
+      "event": "done",
+      "event_id": "1002c8919be4c3e2bef710cf492703eda1061519c73cfa72de26631828f3f458",
+      "step": 5,
       "ts": "2026-12-21T21:32:48.230405Z"
     },
     {
-      "step": 6,
-      "event": "done",
-      "duration_seconds": 9.606637,
       "attempt": 1,
+      "duration_seconds": 9.606637,
+      "event": "done",
+      "event_id": "eb76eae3de133b5623ce9150c0fb450e2b6e6483ed6d72a4ef2ef9cdc7ebab37",
+      "step": 6,
       "ts": "2026-12-21T21:32:58.914625Z"
     },
     {
-      "step": 7,
-      "event": "done",
-      "duration_seconds": 14.477901,
       "attempt": 1,
+      "duration_seconds": 14.477901,
+      "event": "done",
+      "event_id": "92186fc957161400a6da0861b0e5215813162c39ff1a6f5c12af533237098f12",
+      "step": 7,
       "ts": "2026-12-21T21:33:14.570978Z"
     },
     {
       "event": "dependency_invalidation",
-      "root_step_ids": [
-        "8"
-      ],
+      "event_id": "a6fd4e57541df01d9677c19ed9c1b69b34835fcb7d0c62a4d3183146914b4368",
       "invalidated_step_ids": [
         "9",
         "10",
@@ -655,29 +660,13 @@
         "21"
       ],
       "reason": "plan revised after failed or incoherent upstream work",
-      "event_id": "a6fd4e57541df01d9677c19ed9c1b69b34835fcb7d0c62a4d3183146914b4368"
+      "root_step_ids": [
+        "8"
+      ]
     },
     {
       "event": "plan_revised",
-      "plan_version": 2,
-      "replan_count": 1,
-      "trigger": {
-        "kind": "repeated_step_failure",
-        "reason": "Builder context requires approximately 12442 tokens; limit is 12000",
-        "failed_step_id": "8",
-        "affected_paths": [
-          "src/taskforge/io_transfer.py"
-        ]
-      },
-      "preserved_completed_step_ids": [
-        "1",
-        "2",
-        "3",
-        "4",
-        "5",
-        "6",
-        "7"
-      ],
+      "event_id": "2ecdfc7af24bf5e43a3997463318576c7ad890f5c54868da9e94e133fbd65281",
       "invalidated_step_ids": [
         "10",
         "17",
@@ -705,8 +694,26 @@
         "v2-21",
         "v2-22",
         "v2-23"
-      ]
+      ],
+      "plan_version": 2,
+      "preserved_completed_step_ids": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ],
+      "replan_count": 1,
+      "trigger": {
+        "affected_paths": [
+          "src/taskforge/io_transfer.py"
+        ],
+        "failed_step_id": "8",
+        "kind": "repeated_step_failure",
+        "reason": "Builder context requires approximately 12442 tokens; limit is 12000"
+      }
     }
-  ],
-  "coherence_report": null
+  ]
 }

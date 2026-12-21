@@ -64,6 +64,16 @@
       ]
     },
     {
+      "id": "v2-8",
+      "title": "Create src/taskforge/io_transfer.py with JSON export_tasks and import_tasks",
+      "target_file": "src/taskforge/io_transfer.py",
+      "verify": "python -c \"import sys,tempfile,pathlib; sys.path.insert(0,'src'); from taskforge.models import Task; from taskforge.io_transfer import export_tasks,import_tasks; d=pathlib.Path(tempfile.mkdtemp()); p=d/'t.json'; t=Task(title='x'); export_tasks([t],p); r=import_tasks(p); assert len(r)==1 and r[0].title=='x'\"",
+      "context_files": [
+        "src/taskforge/models.py"
+      ],
+      "depends_on": []
+    },
+    {
       "id": 9,
       "title": "Create src/taskforge/cli.py with argparse subcommands add, list, show, update, delete, search, backup, restore, export, import",
       "target_file": "src/taskforge/cli.py",
@@ -82,6 +92,18 @@
       }
     },
     {
+      "id": "v2-9",
+      "title": "Add CSV export/import support to src/taskforge/io_transfer.py",
+      "target_file": "src/taskforge/io_transfer.py",
+      "verify": "python -c \"import sys,tempfile,pathlib; sys.path.insert(0,'src'); from taskforge.models import Task; from taskforge.io_transfer import export_tasks,import_tasks; d=pathlib.Path(tempfile.mkdtemp()); p=d/'t.csv'; t=Task(title='x'); export_tasks([t],p,fmt='csv'); r=import_tasks(p,fmt='csv'); assert len(r)==1 and r[0].title=='x'\"",
+      "context_files": [
+        "src/taskforge/io_transfer.py"
+      ],
+      "depends_on": [
+        "v2-8"
+      ]
+    },
+    {
       "id": 10,
       "title": "Create src/taskforge/__main__.py delegating to cli.main so python -m taskforge works",
       "target_file": "src/taskforge/__main__.py",
@@ -95,6 +117,31 @@
         ],
         "reason": "plan revised after failed or incoherent upstream work"
       }
+    },
+    {
+      "id": "v2-10",
+      "title": "Create src/taskforge/cli.py with argparse parser and core subcommands add, list, show, update, delete, search",
+      "target_file": "src/taskforge/cli.py",
+      "verify": "python -c \"import sys; sys.path.insert(0,'src'); import taskforge.cli as m; assert callable(m.main) and callable(m.build_parser)\"",
+      "context_files": [
+        "src/taskforge/repository.py",
+        "src/taskforge/search.py"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "v2-11",
+      "title": "Add backup, restore, export and import subcommands to src/taskforge/cli.py",
+      "target_file": "src/taskforge/cli.py",
+      "verify": "python -c \"import sys; sys.path.insert(0,'src'); from taskforge.cli import build_parser; p=build_parser(); subs=[a for a in p._actions if hasattr(a,'choices') and a.choices][0].choices; assert 'backup' in subs and 'restore' in subs and 'export' in subs and 'import' in subs\"",
+      "context_files": [
+        "src/taskforge/cli.py",
+        "src/taskforge/backup.py",
+        "src/taskforge/io_transfer.py"
+      ],
+      "depends_on": [
+        "v2-10"
+      ]
     },
     {
       "id": 17,
@@ -130,6 +177,16 @@
       }
     },
     {
+      "id": "v2-18",
+      "title": "Create tests/test_backup.py unit tests for backup creation and recovery round-trip",
+      "target_file": "tests/test_backup.py",
+      "verify": "python -m pytest tests/test_backup.py -q",
+      "context_files": [
+        "src/taskforge/backup.py"
+      ],
+      "depends_on": []
+    },
+    {
       "id": 19,
       "title": "Create tests/test_end_to_end.py end-to-end workflow test covering create, update, search, backup, restore, export and import",
       "target_file": "tests/test_end_to_end.py",
@@ -143,6 +200,18 @@
         ],
         "reason": "plan revised after failed or incoherent upstream work"
       }
+    },
+    {
+      "id": "v2-19",
+      "title": "Create tests/test_io_transfer.py unit tests for JSON and CSV export and import",
+      "target_file": "tests/test_io_transfer.py",
+      "verify": "python -m pytest tests/test_io_transfer.py -q",
+      "context_files": [
+        "src/taskforge/io_transfer.py"
+      ],
+      "depends_on": [
+        "v2-9"
+      ]
     },
     {
       "id": 20,
@@ -160,6 +229,31 @@
       }
     },
     {
+      "id": "v2-12",
+      "title": "Create src/taskforge/__main__.py delegating to cli.main",
+      "target_file": "src/taskforge/__main__.py",
+      "verify": "python -c \"import sys,runpy; sys.path.insert(0,'src'); sys.argv=['taskforge','--help']; runpy.run_module('taskforge', run_name='__main__')\"",
+      "context_files": [
+        "src/taskforge/cli.py"
+      ],
+      "depends_on": [
+        "v2-10"
+      ]
+    },
+    {
+      "id": "v2-20",
+      "title": "Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess",
+      "target_file": "tests/test_cli.py",
+      "verify": "python -m pytest tests/test_cli.py -q",
+      "context_files": [
+        "src/taskforge/cli.py",
+        "src/taskforge/__main__.py"
+      ],
+      "depends_on": [
+        "v2-12"
+      ]
+    },
+    {
       "id": 21,
       "title": "Create .agent/verification.json manifest listing end-to-end verification checks including full pytest run",
       "target_file": ".agent/verification.json",
@@ -173,65 +267,6 @@
         ],
         "reason": "plan revised after failed or incoherent upstream work"
       }
-    },
-    {
-      "id": "v2-8",
-      "title": "Create src/taskforge/io_transfer.py with JSON export_tasks and import_tasks",
-      "target_file": "src/taskforge/io_transfer.py",
-      "verify": "python -c \"import sys,tempfile,pathlib; sys.path.insert(0,'src'); from taskforge.models import Task; from taskforge.io_transfer import export_tasks,import_tasks; d=pathlib.Path(tempfile.mkdtemp()); p=d/'t.json'; t=Task(title='x'); export_tasks([t],p); r=import_tasks(p); assert len(r)==1 and r[0].title=='x'\"",
-      "context_files": [
-        "src/taskforge/models.py"
-      ],
-      "depends_on": []
-    },
-    {
-      "id": "v2-9",
-      "title": "Add CSV export/import support to src/taskforge/io_transfer.py",
-      "target_file": "src/taskforge/io_transfer.py",
-      "verify": "python -c \"import sys,tempfile,pathlib; sys.path.insert(0,'src'); from taskforge.models import Task; from taskforge.io_transfer import export_tasks,import_tasks; d=pathlib.Path(tempfile.mkdtemp()); p=d/'t.csv'; t=Task(title='x'); export_tasks([t],p,fmt='csv'); r=import_tasks(p,fmt='csv'); assert len(r)==1 and r[0].title=='x'\"",
-      "context_files": [
-        "src/taskforge/io_transfer.py"
-      ],
-      "depends_on": [
-        "v2-8"
-      ]
-    },
-    {
-      "id": "v2-10",
-      "title": "Create src/taskforge/cli.py with argparse parser and core subcommands add, list, show, update, delete, search",
-      "target_file": "src/taskforge/cli.py",
-      "verify": "python -c \"import sys; sys.path.insert(0,'src'); import taskforge.cli as m; assert callable(m.main) and callable(m.build_parser)\"",
-      "context_files": [
-        "src/taskforge/repository.py",
-        "src/taskforge/search.py"
-      ],
-      "depends_on": []
-    },
-    {
-      "id": "v2-11",
-      "title": "Add backup, restore, export and import subcommands to src/taskforge/cli.py",
-      "target_file": "src/taskforge/cli.py",
-      "verify": "python -c \"import sys; sys.path.insert(0,'src'); from taskforge.cli import build_parser; p=build_parser(); subs=[a for a in p._actions if hasattr(a,'choices') and a.choices][0].choices; assert 'backup' in subs and 'restore' in subs and 'export' in subs and 'import' in subs\"",
-      "context_files": [
-        "src/taskforge/cli.py",
-        "src/taskforge/backup.py",
-        "src/taskforge/io_transfer.py"
-      ],
-      "depends_on": [
-        "v2-10"
-      ]
-    },
-    {
-      "id": "v2-12",
-      "title": "Create src/taskforge/__main__.py delegating to cli.main",
-      "target_file": "src/taskforge/__main__.py",
-      "verify": "python -c \"import sys,runpy; sys.path.insert(0,'src'); sys.argv=['taskforge','--help']; runpy.run_module('taskforge', run_name='__main__')\"",
-      "context_files": [
-        "src/taskforge/cli.py"
-      ],
-      "depends_on": [
-        "v2-10"
-      ]
     },
     {
       "id": "v2-13",
@@ -282,41 +317,6 @@
         "src/taskforge/search.py"
       ],
       "depends_on": []
-    },
-    {
-      "id": "v2-18",
-      "title": "Create tests/test_backup.py unit tests for backup creation and recovery round-trip",
-      "target_file": "tests/test_backup.py",
-      "verify": "python -m pytest tests/test_backup.py -q",
-      "context_files": [
-        "src/taskforge/backup.py"
-      ],
-      "depends_on": []
-    },
-    {
-      "id": "v2-19",
-      "title": "Create tests/test_io_transfer.py unit tests for JSON and CSV export and import",
-      "target_file": "tests/test_io_transfer.py",
-      "verify": "python -m pytest tests/test_io_transfer.py -q",
-      "context_files": [
-        "src/taskforge/io_transfer.py"
-      ],
-      "depends_on": [
-        "v2-9"
-      ]
-    },
-    {
-      "id": "v2-20",
-      "title": "Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess",
-      "target_file": "tests/test_cli.py",
-      "verify": "python -m pytest tests/test_cli.py -q",
-      "context_files": [
-        "src/taskforge/cli.py",
-        "src/taskforge/__main__.py"
-      ],
-      "depends_on": [
-        "v2-12"
-      ]
     },
     {
       "id": "v2-21",
