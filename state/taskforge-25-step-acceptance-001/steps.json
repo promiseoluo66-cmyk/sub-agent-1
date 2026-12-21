@@ -89,9 +89,12 @@
     },
     {
       "id": "v3-3",
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
-      "last_error": null
+      "last_error": null,
+      "status": "running",
+      "attempt_started_at": "2026-12-21T22:12:18.356644Z",
+      "started_at": "2026-12-21T22:12:18.356644Z"
     },
     {
       "id": 4,
