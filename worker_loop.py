@@ -895,6 +895,11 @@ def main():
                     state["blocked_reason"] = str(exc)
                     save_state(state)
                     break
+                except RuntimeBudgetExpired as exc:
+                    state["status"] = "in_progress"
+                    state.setdefault("history", []).append({"event": "replanner_runtime_checkpoint", "reason": str(exc), "ts": now()})
+                    save_state(state)
+                    break
                 except Exception as exc:
                     state["status"] = "blocked"
                     state["blocked_reason"] = f"Re-planner failed: {safe_response_excerpt(exc, 400)}"
@@ -922,7 +927,7 @@ def main():
             })
             save_state(state)
 
-    if state["status"] == "in_progress" and all(s["done"] for s in state["steps"]):
+    if state["status"] == "in_progress" and all(s["done"] for s in state["steps"]) and time.monotonic() < run_deadline:
         fails = []
         for cmd in done_commands():
             neg = cmd.startswith("!")
@@ -956,6 +961,9 @@ def main():
                     except BudgetExceeded as exc:
                         state["status"] = "blocked"
                         state["blocked_reason"] = str(exc)
+                    except RuntimeBudgetExpired as exc:
+                        state["status"] = "in_progress"
+                        state.setdefault("history", []).append({"event": "replanner_runtime_checkpoint", "reason": str(exc), "ts": now()})
                     except Exception as exc:
                         state["status"] = "blocked"
                         state["blocked_reason"] = f"Re-planner failed: {safe_response_excerpt(exc, 400)}"
