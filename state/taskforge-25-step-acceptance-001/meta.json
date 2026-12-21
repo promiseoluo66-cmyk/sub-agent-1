@@ -8,8 +8,8 @@
   "max_total_hours": 12,
   "max_steps_per_run": 5,
   "max_total_steps": 120,
-  "plan_version": 1,
-  "replan_count": 0,
+  "plan_version": 2,
+  "replan_count": 1,
   "max_replans": 2,
   "total_steps_executed": 10,
   "token_budget": 1000000,
@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:35:02.609414Z",
+  "last_updated": "2026-12-21T21:35:03.888979Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 40950,
@@ -45,13 +45,6 @@
     "inventory_files": 7
   },
   "task_id": "taskforge-25-step-acceptance-001",
-  "replan_context": {
-    "kind": "repeated_step_failure",
-    "reason": "Builder context requires approximately 12442 tokens; limit is 12000",
-    "failed_step_id": "8",
-    "affected_paths": [
-      "src/taskforge/io_transfer.py"
-    ]
-  },
+  "coherence_report": null,
   "schema_version": 1
 }

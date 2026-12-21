@@ -122,90 +122,146 @@
       "completed_at": "2026-12-21T21:33:14.570974Z"
     },
     {
-      "id": 8,
-      "attempts": 2,
-      "done": false,
-      "last_error": "Builder context requires approximately 12442 tokens; limit is 12000",
-      "status": "failed",
-      "attempt_started_at": "2026-12-21T21:33:17.754623Z",
-      "started_at": "2026-12-21T21:33:15.648358Z",
-      "duration_seconds": 2.861,
-      "attempt_completed_at": "2026-12-21T21:33:19.535462Z"
-    },
-    {
       "id": 9,
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": null,
+      "status": "pending"
     },
     {
       "id": 10,
       "attempts": 0,
       "done": false,
-      "last_error": null
-    },
-    {
-      "id": 11,
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": 12,
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": 13,
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": 14,
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": 15,
-      "attempts": 0,
-      "done": false,
-      "last_error": null
-    },
-    {
-      "id": 16,
-      "attempts": 0,
-      "done": false,
-      "last_error": null
+      "last_error": null,
+      "status": "pending"
     },
     {
       "id": 17,
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": null,
+      "status": "pending"
     },
     {
       "id": 18,
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": null,
+      "status": "pending"
     },
     {
       "id": 19,
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": null,
+      "status": "pending"
     },
     {
       "id": 20,
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": null,
+      "status": "pending"
     },
     {
       "id": 21,
+      "attempts": 0,
+      "done": false,
+      "last_error": null,
+      "status": "pending"
+    },
+    {
+      "id": "v2-8",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-9",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-10",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-11",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-12",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-13",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-14",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-15",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-16",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-17",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-18",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-19",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-20",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-21",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-22",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": "v2-23",
       "attempts": 0,
       "done": false,
       "last_error": null
