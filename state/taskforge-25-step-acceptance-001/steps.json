@@ -344,11 +344,11 @@
     },
     {
       "id": "v2-19",
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": "t_payload_raises(tmp_path: Path) -> None:\n        source = tmp_path / \"object.json\"\n        source.write_text('{\"title\": \"not a list\"}', encoding=\"utf-8\")\n    \n>       with pytest.raises(ValueError):\nE       Failed: DID NOT RAISE ValueError\n\ntests/test_io_transfer.py:392: Failed\n=========================== short test summary info ============================\nFAILED tests/test_io_transfer.py::test_export_json_writes_valid_json - AssertionError: assert False\n +  where False = isinstance({'version': 1, 'tasks': [{'id': 't1', 'title': 'Write docs', 'description': 'Document the CLI', 'priority': 'High', .....ity': 'Low', ...}, {'id': 't3', 'title': 'Ship release', 'description': 'Tag and publish', 'priority': 'Medium', ...}]}, list)\nFAILED tests/test_io_transfer.py::test_unknown_suffix_defaults_to_json - AssertionError: assert 2 == 3\n +  where 2 = len({'version': 1, 'tasks': [{'id': 't1', 'title': 'Write docs', 'description': 'Document the CLI', 'priority': 'High', .....ity': 'Low', ...}, {'id': 't3', 'title': 'Ship release', 'description': 'Tag and publish', 'priority': 'Medium', ...}]})\n +  and   3 = len([Task(title='Write docs', description='Document the CLI', priority=<Priority.HIGH: 'High'>, status=<Status.IN_PROGRESS...atus.COMPLETED: 'Completed'>, id='t3', created_at='2026-12-21T23:48:02+00:00', updated_at='2026-12-21T23:48:02+00:00')])\nFAILED tests/test_io_transfer.py::test_import_json_non_list_payload_raises - Failed: DID NOT RAISE ValueError\n3 failed, 37 passed in 0.14s\n",
-      "status": "pending",
-      "attempt_started_at": "2026-12-21T22:14:59.541078Z",
+      "status": "running",
+      "attempt_started_at": "2026-12-21T23:48:03.685617Z",
       "started_at": "2026-12-21T22:14:36.174074Z",
       "duration_seconds": 42.366,
       "attempt_completed_at": "2026-12-21T22:15:19.568699Z"
