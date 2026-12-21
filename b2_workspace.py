@@ -12,7 +12,11 @@ import mimetypes
 import os
 import re
 import tempfile
+import shutil
+import time
 from pathlib import Path, PurePosixPath
+
+from runtime_budget import RuntimeBudgetExpired
 
 SCHEMA_VERSION = 1
 PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -96,6 +100,13 @@ def _safe_relative_path(value):
     return pure.as_posix()
 
 
+def _check_deadline(deadline):
+    if deadline is not None and time.monotonic() >= deadline:
+        raise RuntimeBudgetExpired(
+            "worker runtime deadline reached during B2 transfer; checkpoint and resume in the next run"
+        )
+
+
 def _not_found(exc):
     response = getattr(exc, "response", {})
     error = response.get("Error", {}) if isinstance(response, dict) else {}
@@ -171,15 +182,18 @@ class B2Workspace:
             raise WorkspaceError("B2_PREFIX contains an unsafe path segment")
         return cls(client, bucket, project_id, root, "/".join(prefix_parts))
 
-    def _get_manifest(self):
+    def _get_manifest(self, deadline=None):
+        _check_deadline(deadline)
         try:
             response = self.client.get_object(Bucket=self.bucket, Key=self.manifest_key)
+            _check_deadline(deadline)
         except Exception as exc:
             if _not_found(exc):
                 return {"schema_version": SCHEMA_VERSION, "project_id": self.project_id, "files": {}}
             raise WorkspaceError(f"unable to read B2 workspace manifest: {type(exc).__name__}") from exc
         try:
             raw_manifest = response["Body"].read(5 * 1024 * 1024 + 1)
+            _check_deadline(deadline)
             if len(raw_manifest) > 5 * 1024 * 1024:
                 raise WorkspaceError("B2 workspace manifest exceeds the 5 MiB limit")
             document = json.loads(raw_manifest.decode("utf-8"))
@@ -219,39 +233,50 @@ class B2Workspace:
                 parent = parent.parent
         return {"schema_version": SCHEMA_VERSION, "project_id": self.project_id, "files": validated}
 
-    def restore(self):
-        """Restore the latest committed workspace snapshot into an empty local root."""
-        self.root.mkdir(parents=True, exist_ok=True)
-        if any(self.root.iterdir()):
+    def restore(self, deadline=None):
+        """Restore a committed snapshot transactionally; partial downloads never enter the live root."""
+        self.root.parent.mkdir(parents=True, exist_ok=True)
+        if self.root.is_symlink() or (self.root.exists() and not self.root.is_dir()):
+            raise WorkspaceError("workspace restore root must be a real directory")
+        if self.root.exists() and any(self.root.iterdir()):
             raise WorkspaceError("workspace restore requires an empty local workspace directory")
-        manifest = self._get_manifest()
-        for relative, entry in sorted(manifest["files"].items()):
-            destination = self.root / relative
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            current = self.root
-            for part in PurePosixPath(relative).parts[:-1]:
-                current = current / part
-                if current.is_symlink():
-                    raise WorkspaceError(f"workspace path contains a symlink: {relative}")
-            try:
-                response = self.client.get_object(Bucket=self.bucket, Key=entry["key"])
-                body = response["Body"].read(MAX_FILE_BYTES + 1)
-            except Exception as exc:
-                raise WorkspaceError(f"unable to download workspace file {relative}: {type(exc).__name__}") from exc
-            if len(body) != entry["size"] or hashlib.sha256(body).hexdigest() != entry["sha256"]:
-                raise WorkspaceError(f"workspace file integrity check failed: {relative}")
-            fd, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", suffix=".tmp", dir=str(destination.parent))
-            try:
-                with os.fdopen(fd, "wb") as stream:
-                    stream.write(body)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                os.replace(temporary, destination)
-            finally:
-                if os.path.exists(temporary):
-                    os.unlink(temporary)
-        self.manifest = manifest
-        return len(manifest["files"])
+        manifest = self._get_manifest(deadline=deadline)
+        _check_deadline(deadline)
+        stage = Path(tempfile.mkdtemp(prefix=f".{self.root.name}.restore-", dir=str(self.root.parent)))
+        try:
+            for relative, entry in sorted(manifest["files"].items()):
+                _check_deadline(deadline)
+                destination = stage / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    response = self.client.get_object(Bucket=self.bucket, Key=entry["key"])
+                    body = response["Body"].read(MAX_FILE_BYTES + 1)
+                    _check_deadline(deadline)
+                except RuntimeBudgetExpired:
+                    raise
+                except Exception as exc:
+                    raise WorkspaceError(f"unable to download workspace file {relative}: {type(exc).__name__}") from exc
+                if len(body) != entry["size"] or hashlib.sha256(body).hexdigest() != entry["sha256"]:
+                    raise WorkspaceError(f"workspace file integrity check failed: {relative}")
+                fd, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", suffix=".tmp", dir=str(destination.parent))
+                try:
+                    with os.fdopen(fd, "wb") as stream:
+                        stream.write(body)
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    os.replace(temporary, destination)
+                finally:
+                    if os.path.exists(temporary):
+                        os.unlink(temporary)
+            _check_deadline(deadline)
+            if self.root.exists():
+                self.root.rmdir()
+            os.replace(stage, self.root)
+            self.manifest = manifest
+            return len(manifest["files"])
+        except Exception:
+            shutil.rmtree(stage, ignore_errors=True)
+            raise
 
     def _local_files(self):
         files = {}
@@ -290,13 +315,16 @@ class B2Workspace:
             snapshot[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
         return snapshot
 
-    def publish(self):
-        """Upload immutable content objects, then atomically publish the new manifest."""
+    def publish(self, deadline=None):
+        """Upload immutable objects before the manifest commit; expiry leaves the prior snapshot active."""
+        _check_deadline(deadline)
         files = self._local_files()
         entries = {}
         previous = self.manifest.get("files", {})
         for relative, path in sorted(files.items()):
+            _check_deadline(deadline)
             body = path.read_bytes()
+            _check_deadline(deadline)
             if len(body) > MAX_FILE_BYTES:
                 raise WorkspaceError(f"workspace file grew beyond the size limit: {relative}")
             digest = hashlib.sha256(body).hexdigest()
@@ -312,6 +340,9 @@ class B2Workspace:
                         ContentType=content_type,
                         Metadata={"sha256": digest},
                     )
+                    _check_deadline(deadline)
+                except RuntimeBudgetExpired:
+                    raise
                 except Exception as exc:
                     raise WorkspaceError(f"unable to upload workspace file {relative}: {type(exc).__name__}") from exc
             entries[relative] = {"key": object_key, "sha256": digest, "size": len(body)}
@@ -321,6 +352,7 @@ class B2Workspace:
             "files": entries,
         }
         encoded = json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        _check_deadline(deadline)
         try:
             self.client.put_object(
                 Bucket=self.bucket,
@@ -330,11 +362,16 @@ class B2Workspace:
             )
         except Exception as exc:
             raise WorkspaceError(f"unable to publish B2 workspace manifest: {type(exc).__name__}") from exc
+        # The manifest is the commit point. Update local state immediately after its successful write.
+        self.manifest = document
         old_keys = {item["key"] for item in previous.values() if isinstance(item, dict) and item.get("key")}
         new_keys = {item["key"] for item in entries.values()}
         obsolete = sorted(old_keys - new_keys)
         cleanup_failures = 0
         for offset in range(0, len(obsolete), 1000):
+            if deadline is not None and time.monotonic() >= deadline:
+                cleanup_failures += len(obsolete[offset:])
+                break
             batch = obsolete[offset:offset + 1000]
             try:
                 response = self.client.delete_objects(
@@ -346,7 +383,6 @@ class B2Workspace:
                 # The manifest is already committed; stale immutable blobs are a
                 # storage-cleanup issue, not a failed workspace publication.
                 cleanup_failures += len(batch)
-        self.manifest = document
         return {
             "files": len(entries),
             "bytes": sum(item["size"] for item in entries.values()),
