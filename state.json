@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:35:37.150906Z",
+  "last_updated": "2026-12-21T21:35:38.736079Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 40950,
@@ -217,12 +217,12 @@
       "depends_on": [],
       "attempts": 2,
       "done": false,
-      "last_error": "Builder context requires approximately 13115 tokens; limit is 12000",
-      "status": "running",
+      "last_error": "Builder context requires approximately 13159 tokens; limit is 12000",
+      "status": "retrying",
       "attempt_started_at": "2026-12-21T21:35:37.148488Z",
       "started_at": "2026-12-21T21:35:34.174185Z",
-      "duration_seconds": 1.489,
-      "attempt_completed_at": "2026-12-21T21:35:35.663600Z"
+      "duration_seconds": 3.076,
+      "attempt_completed_at": "2026-12-21T21:35:38.735267Z"
     },
     {
       "id": 9,
