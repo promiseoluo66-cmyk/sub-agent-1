@@ -15,7 +15,11 @@ from dependency_recovery import order_steps
 from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
-from worker_preflight import validate_plan_size
+from worker_preflight import (
+    parse_max_run_seconds,
+    parse_max_steps_per_run,
+    validate_plan_size,
+)
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -187,12 +191,9 @@ def save_state(state, include_paths=None):
 
 
 def fresh_state(task, task_id):
-    try:
-        max_steps_per_run = int(os.environ.get("MAX_STEPS_PER_RUN", "2"))
-    except ValueError as exc:
-        raise ValueError("MAX_STEPS_PER_RUN must be an integer") from exc
-    if not 1 <= max_steps_per_run <= 5:
-        raise ValueError("MAX_STEPS_PER_RUN must be between 1 and 5")
+    max_steps_per_run = parse_max_steps_per_run(
+        os.environ.get("MAX_STEPS_PER_RUN")
+    )
     return {
         "task_id": task_id,
         "project_id": PROJECT_ID or task_id,
@@ -729,12 +730,9 @@ def main():
     started = parse_time(state["started_at"])
     max_hours = float(state.get("max_total_hours", 12))
     steps_this_run = 0
-    try:
-        max_run_seconds = int(os.environ.get("MAX_RUN_SECONDS", "18000"))
-    except ValueError as exc:
-        raise ValueError("MAX_RUN_SECONDS must be an integer") from exc
-    if not 60 <= max_run_seconds <= 330 * 60:
-        raise ValueError("MAX_RUN_SECONDS must be between 60 and 19800")
+    max_run_seconds = parse_max_run_seconds(
+        os.environ.get("MAX_RUN_SECONDS")
+    )
     run_deadline = time.monotonic() + max_run_seconds
 
     state["steps"] = order_steps(state["steps"])
