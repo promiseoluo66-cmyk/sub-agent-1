@@ -1,1 +1,2 @@
 {"event": "planner_failed", "event_id": "ac8cda691156778c237960aa394e8c4fcfb87d466f75283932b59c5a99072c02", "reason": "Planner failed: Planner failed after 1 attempt(s): ValueError: Planner returned empty message content", "ts": "2026-12-21T17:01:02.314275Z"}
+{"event": "blocked_task_reconciled", "event_id": "ab369092215befe04507312297471f7d9068bfa4b1308aa005e0499e6f2cdb18", "reason": "no_plan_to_reconcile", "verified_steps": []}
