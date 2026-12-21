@@ -15,14 +15,14 @@
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 13,
-  "reserved_tokens": 11541,
+  "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:33:20.714625Z",
+  "last_updated": "2026-12-21T21:34:09.488415Z",
   "blocked_reason": null,
   "token_usage": {
-    "input": 36038,
-    "output": 39832
+    "input": 38494,
+    "output": 48024
   },
   "context_limits": {
     "max_context_tokens": 12000,
