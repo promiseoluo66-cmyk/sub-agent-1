@@ -367,6 +367,14 @@ def verify_with_dependency_recovery(state, step, root, deadline=None):
             builder(state, step, root=root)
             builder_corrections += 1
             PROJECT_WORKSPACE.publish(deadline=deadline)
+            corrected_provision = provision_declared(
+                root, timeout=min(600, max(30, int(remaining_timeout(600))))
+            )
+            emit_event(
+                "project_dependencies_reprovisioned_after_builder_correction",
+                state.get("task_id"), installed=corrected_provision.get("installed"),
+                status=corrected_provision.get("status"),
+            )
             env = verification_environment(root)
             rc, output = run_cmd(step["verify"], cwd=root, env=env)
             continue
