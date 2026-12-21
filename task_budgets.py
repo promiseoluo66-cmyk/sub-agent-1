@@ -34,6 +34,17 @@ def prepare_llm_call(state, messages, requested_output_tokens):
     return output_ceiling, reservation
 
 
+def build_continuation_payload(state):
+    """Preserve the original task-wide limits across repository_dispatch relays."""
+    return {
+        "task_id": state["task_id"],
+        "project_id": state.get("project_id"),
+        "ref": "main",
+        "max_tokens": str(int(state.get("token_budget", 3000000))),
+        "max_llm_calls": str(int(state.get("max_llm_calls", 60))),
+    }
+
+
 def settle_llm_call(state, reservation, provider_usage):
     """Replace a request reservation with provider-reported token usage."""
     if provider_usage is None:

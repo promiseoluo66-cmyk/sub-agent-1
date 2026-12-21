@@ -55,7 +55,7 @@ jobs:
       - name: Install tools
         timeout-minutes: 10
         run: |
-          pip install --disable-pip-version-check --no-input --timeout 30 --retries 1 requests openai boto3
+          pip install --disable-pip-version-check --no-input --timeout 30 --retries 1 requests openai boto3 pytest
           pip install --disable-pip-version-check --no-input --timeout 30 --retries 1 skeletree || true
           curl -fsSL --connect-timeout 10 --max-time 60 https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh || true
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"

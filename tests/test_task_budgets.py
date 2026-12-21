@@ -44,6 +44,21 @@ class TaskBudgetTests(unittest.TestCase):
         with self.assertRaises(BudgetExceeded):
             prepare_llm_call(state, [{"role": "user", "content": "long prompt"}], 10)
 
+    def test_continuation_payload_preserves_task_wide_limits(self):
+        from task_budgets import build_continuation_payload
+
+        state = {
+            "task_id": "taskforge-25-step-acceptance-001",
+            "project_id": "taskforge-25-step-acceptance-001",
+            "token_budget": 1_000_000,
+            "max_llm_calls": 60,
+        }
+        payload = build_continuation_payload(state)
+        self.assertEqual(payload["max_tokens"], "1000000")
+        self.assertEqual(payload["max_llm_calls"], "60")
+        self.assertEqual(payload["task_id"], state["task_id"])
+        self.assertEqual(payload["project_id"], state["project_id"])
+
     def test_settlement_uses_actual_provider_usage(self):
         state = self.state()
         _, reservation = prepare_llm_call(

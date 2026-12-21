@@ -50,8 +50,9 @@ def _timeout(value, label):
     return value
 
 
-def _environment(extra):
-    allowed = {key: os.environ[key] for key in ("PATH", "HOME", "SYSTEMROOT", "WINDIR", "TMP", "TEMP") if key in os.environ}
+def _environment(extra, base=None):
+    source = base if isinstance(base, dict) else os.environ
+    allowed = {key: source[key] for key in ("PATH", "HOME", "SYSTEMROOT", "WINDIR", "TMP", "TEMP", "PYTHONNOUSERSITE") if key in source}
     if extra is None:
         return allowed
     if not isinstance(extra, dict) or len(extra) > 30:
@@ -65,7 +66,7 @@ def _environment(extra):
     return allowed
 
 
-def _command(spec, root, label):
+def _command(spec, root, label, base_env=None):
     if not isinstance(spec, dict):
         raise VerificationError(f"{label} must be an object")
     cwd = _relative_path(spec.get("cwd", "."), root, f"{label}.cwd")
@@ -76,7 +77,7 @@ def _command(spec, root, label):
         "argv": _argv(spec.get("argv"), label),
         "cwd": cwd,
         "timeout": _timeout(spec.get("timeout_seconds", 60), label),
-        "env": _environment(spec.get("env")),
+        "env": _environment(spec.get("env"), base_env),
         "expected_exit_code": spec.get("expected_exit_code", 0),
         "stdout_contains": spec.get("stdout_contains", []),
         "stderr_contains": spec.get("stderr_contains", []),
@@ -124,7 +125,7 @@ def _assertions(command, result, root):
     return failures
 
 
-def run_verification(root=".", manifest=DEFAULT_MANIFEST, deadline=None):
+def run_verification(root=".", manifest=DEFAULT_MANIFEST, deadline=None, base_env=None):
     """Run a recipe manifest and return a serializable audit report."""
     root = Path(root).resolve()
     manifest_path = _relative_path(manifest, root, "manifest")
@@ -156,7 +157,7 @@ def run_verification(root=".", manifest=DEFAULT_MANIFEST, deadline=None):
     service_logs = []
     try:
         for index, service_spec in enumerate(services):
-            service = _command(service_spec, root, f"service_{index + 1}")
+            service = _command(service_spec, root, f"service_{index + 1}", base_env)
             ready_file = _relative_path(service_spec.get("ready_file"), root, f"{service['name']}.ready_file")
             log = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
             process = subprocess.Popen(service["argv"], cwd=service["cwd"], env=service["env"],
@@ -171,7 +172,7 @@ def run_verification(root=".", manifest=DEFAULT_MANIFEST, deadline=None):
             report["results"].append({"name": service["name"], "status": "ready"})
 
         for index, check_spec in enumerate(checks):
-            command = _command(check_spec, root, f"check_{index + 1}")
+            command = _command(check_spec, root, f"check_{index + 1}", base_env)
             result = subprocess.run(command["argv"], cwd=command["cwd"], env=command["env"],
                                     capture_output=True, text=True, timeout=bounded_timeout(command["timeout"]), shell=False)
             failures = _assertions(command, result, root)
@@ -208,7 +209,7 @@ def run_verification(root=".", manifest=DEFAULT_MANIFEST, deadline=None):
             log.close()
         for index, teardown_spec in enumerate(teardown):
             try:
-                command = _command(teardown_spec, root, f"teardown_{index + 1}")
+                command = _command(teardown_spec, root, f"teardown_{index + 1}", base_env)
                 result = subprocess.run(command["argv"], cwd=command["cwd"], env=command["env"],
                                         capture_output=True, text=True, timeout=min(command["timeout"], 5), shell=False)
                 failures = _assertions(command, result, root)

@@ -7,12 +7,17 @@ from worker_safety import atomic_write_json, atomic_write_text, validate_relativ
 from execution_hardening import retry_delay_seconds, retryable_provider_error, run_isolated_command
 from worker_reporting import build_report_payload
 from task_state import load_current_state, load_task_state, save_partitioned_state
-from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
+from task_budgets import BudgetExceeded, build_continuation_payload, prepare_llm_call, settle_llm_call
 from context_manager import build_planner_context, build_step_context
 from coherence_checker import check_coherence
 from replanner import replan_trigger, apply_replanned_plan
 from dependency_recovery import order_steps
 from verification_harness import run_verification
+from dependency_provisioning import (
+    DependencyProvisionError, provision_declared, verification_environment,
+    classify_missing_dependency, install_allowlisted, builder_dependency_feedback,
+    retry_with_builder_correction,
+)
 from observability import emit_event, write_task_artifacts
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
 from planner_resilience import (
@@ -308,7 +313,7 @@ def call_llm(system, user, max_tokens):
     )
     return r.choices[0].message.content, r.usage
 
-def run_cmd(cmd, timeout=300, cwd=None):
+def run_cmd(cmd, timeout=300, cwd=None, env=None):
     """Run one bounded verification command without a shell or inherited secrets."""
     try:
         ceiling = int(os.environ.get("MAX_VERIFY_TIMEOUT_SECONDS", "300"))
@@ -319,7 +324,76 @@ def run_cmd(cmd, timeout=300, cwd=None):
     bounded_timeout = min(max(1, int(timeout)), ceiling, max(1, int(remaining_timeout(ceiling))))
     if shutil.which("rtk") and not cmd.lstrip().startswith("rtk "):
         cmd = "rtk " + cmd
-    return run_isolated_command(cmd, bounded_timeout, cwd=cwd or WORKSPACE_ROOT)
+    return run_isolated_command(cmd, bounded_timeout, cwd=cwd or WORKSPACE_ROOT, env=env)
+
+def verify_with_dependency_recovery(state, step, root, deadline=None):
+    """Provision declared dependencies, then safely recover missing imports once."""
+    root = Path(root).resolve()
+    provision = provision_declared(root, timeout=min(600, max(30, int(remaining_timeout(600)))))
+    emit_event(
+        "project_dependencies_provisioned", state.get("task_id"),
+        manifests=provision.get("manifests"), installed=provision.get("installed"),
+        status=provision.get("status"),
+    )
+    env = verification_environment(root)
+    rc, output = run_cmd(step["verify"], cwd=root, env=env)
+    recovered = set()
+    builder_corrections = 0
+    while rc != 0:
+        missing = classify_missing_dependency(output, root)
+        if not missing:
+            break
+        language, name = missing["language"], missing["name"]
+        key = (language, name)
+        if missing["allowlisted"] and key not in recovered:
+            record = install_allowlisted(language, name, root, timeout=min(300, max(30, int(remaining_timeout(300)))))
+            recovered.add(key)
+            emit_event(
+                "dependency_auto_installed", state.get("task_id"),
+                language=language, dependency=name, package=record["package"],
+                declared_by_builder=False,
+            )
+            print(f"[dependencies] auto-installed allowlisted {language} dependency {name}; Builder did not declare it")
+            env = verification_environment(root)
+            rc, output = run_cmd(step["verify"], cwd=root, env=env)
+            continue
+        if not missing["allowlisted"] and builder_corrections == 0:
+            emit_event(
+                "undeclared_dependency_rejected", state.get("task_id"),
+                language=language, dependency=name, installed=False,
+            )
+            print(f"[dependencies] rejected unknown dependency {name}; not installed; requesting Builder correction")
+
+            def apply_builder_correction(feedback):
+                step["last_error"] = feedback
+                builder(state, step, root=root)
+                PROJECT_WORKSPACE.publish(deadline=deadline)
+
+            def reprovision_after_correction():
+                corrected = provision_declared(
+                    root, timeout=min(600, max(30, int(remaining_timeout(600))))
+                )
+                emit_event(
+                    "project_dependencies_reprovisioned_after_builder_correction",
+                    state.get("task_id"), installed=corrected.get("installed"),
+                    status=corrected.get("status"),
+                )
+
+            def reverify_after_correction():
+                corrected_env = verification_environment(root)
+                return run_cmd(step["verify"], cwd=root, env=corrected_env)
+
+            rc, output = retry_with_builder_correction(
+                language, name, apply_builder_correction,
+                reprovision_after_correction, reverify_after_correction,
+            )
+            builder_corrections += 1
+            continue
+        if not missing["allowlisted"]:
+            output = f"undeclared_dependency: {name}. Package was not installed. " + output
+        break
+    return rc, output
+
 
 def repo_map():
     path = "repo_map.md"
@@ -662,7 +736,7 @@ def checkpoint_for_continuation(state, reason, event_name):
     state["blocked_reason"] = None
     state.setdefault("history", []).append({"event": event_name, "reason": str(reason)[:500], "ts": now()})
     save_state(state)
-    set_output("continue_payload", json.dumps({"task_id": state["task_id"], "project_id": state.get("project_id"), "ref": "main"}))
+    set_output("continue_payload", json.dumps(build_continuation_payload(state)))
     set_output("action", "continue")
 
 
@@ -790,7 +864,7 @@ def main():
             state["status"] = "in_progress"
             state.setdefault("history", []).append({"event": "planner_runtime_checkpoint", "reason": str(exc), "ts": now()})
             save_state(state)
-            set_output("continue_payload", json.dumps({"task_id": state["task_id"], "project_id": state.get("project_id"), "ref": "main"}))
+            set_output("continue_payload", json.dumps(build_continuation_payload(state)))
             set_output("action", "continue")
             return
         except Exception as exc:
@@ -870,7 +944,9 @@ def main():
                 workspace_metrics = PROJECT_WORKSPACE.publish(deadline=run_deadline)
                 emit_event("project_workspace_published", state.get("task_id"), project_id=state.get("project_id"), files=workspace_metrics["files"], bytes=workspace_metrics["bytes"], cleanup_failures=workspace_metrics["cleanup_failures"])
                 published_snapshot = PROJECT_WORKSPACE.local_snapshot()
-                rc, out = run_cmd(step["verify"], cwd=WORKSPACE_ROOT)
+                rc, out = verify_with_dependency_recovery(
+                    state, step, WORKSPACE_ROOT, deadline=run_deadline
+                )
                 verification_changes = enforce_target_files(
                     {s["target_file"] for s in state["steps"]},
                     before_snapshot=published_snapshot,
@@ -1028,7 +1104,10 @@ def main():
                         "Coherence check failed: " + ", ".join(codes[:12])
                     )[:500]
             else:
-                verification = run_verification(WORKSPACE_ROOT, deadline=run_deadline)
+                verification = run_verification(
+                    WORKSPACE_ROOT, deadline=run_deadline,
+                    base_env=verification_environment(WORKSPACE_ROOT),
+                )
                 state["verification_report"] = verification
                 emit_event("e2e_verification_completed", state.get("task_id"), status=verification.get("status"), results=len(verification.get("results", [])))
                 state.setdefault("history", []).append({
@@ -1069,7 +1148,7 @@ def main():
             emit_report(state)
         else:
             save_state(state)
-            set_output("continue_payload", json.dumps({"task_id": state["task_id"], "project_id": state.get("project_id"), "ref": "main"}))
+            set_output("continue_payload", json.dumps(build_continuation_payload(state)))
             set_output("action", "continue")
 
 if __name__ == "__main__":
