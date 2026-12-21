@@ -39,7 +39,7 @@ class WorkflowContractTests(unittest.TestCase):
             self.assertIn(f"{secret}: ${{{{ secrets.{secret} }}}}", workflow)
         self.assertIn("git add -- state.json state/", workflow)
         self.assertNotIn("git add -A", workflow)
-        self.assertIn("PROJECT_ID: ${{ github.event.client_payload.project_id || '' }}", workflow)
+        self.assertIn("PROJECT_ID: ${{ github.event.client_payload.project_id || inputs.project_id || '' }}", workflow)
         self.assertIn('"project_id": state.get("project_id")', Path("worker_loop.py").read_text(encoding="utf-8"))
 
     def test_final_report_uses_a_real_multiline_output_delimiter(self):
