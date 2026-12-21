@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - test/b2-workspace-integration
+      - fix/b2-workspace-integration-import
   workflow_dispatch:
 permissions:
   contents: read
