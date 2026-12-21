@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:33:12.235102Z",
+  "last_updated": "2026-12-21T21:33:14.571399Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 36038,
@@ -197,11 +197,19 @@
         4
       ],
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null,
-      "status": "running",
+      "status": "completed",
       "attempt_started_at": "2026-12-21T21:33:00.093026Z",
-      "started_at": "2026-12-21T21:33:00.093026Z"
+      "started_at": "2026-12-21T21:33:00.093026Z",
+      "duration_seconds": 14.478,
+      "attempt_completed_at": "2026-12-21T21:33:14.570957Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": ""
+      },
+      "completed_at": "2026-12-21T21:33:14.570974Z"
     },
     {
       "id": 8,
@@ -448,6 +456,13 @@
       "duration_seconds": 9.606637,
       "attempt": 1,
       "ts": "2026-12-21T21:32:58.914625Z"
+    },
+    {
+      "step": 7,
+      "event": "done",
+      "duration_seconds": 14.477901,
+      "attempt": 1,
+      "ts": "2026-12-21T21:33:14.570978Z"
     }
   ]
 }
