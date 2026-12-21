@@ -1,6 +1,7 @@
 """Safe reconciliation of persisted blocked worker tasks before resuming them."""
 
 from pathlib import Path
+import datetime
 
 from worker_safety import validate_relative_target
 from dependency_recovery import dependency_graph, invalidate_downstream
@@ -73,7 +74,7 @@ def reconcile_blocked_state(state, verify_command, file_exists=None, root="."):
         if return_code == 0:
             step["done"] = True
             step["status"] = "completed"
-            step["completed_at"] = step.get("completed_at") or __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat().replace("+00:00", "Z")
+            step["completed_at"] = step.get("completed_at") or datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
             step["last_error"] = None
             verified.append(step.get("id"))
         else:
