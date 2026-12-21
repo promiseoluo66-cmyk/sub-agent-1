@@ -1,3 +1,4 @@
 {"event": "planner_failed", "event_id": "ac8cda691156778c237960aa394e8c4fcfb87d466f75283932b59c5a99072c02", "reason": "Planner failed: Planner failed after 1 attempt(s): ValueError: Planner returned empty message content", "ts": "2026-12-21T17:01:02.314275Z"}
 {"event": "blocked_task_reconciled", "event_id": "ab369092215befe04507312297471f7d9068bfa4b1308aa005e0499e6f2cdb18", "reason": "no_plan_to_reconcile", "verified_steps": []}
 {"event": "planner_failed", "event_id": "82adcaa54b11e07b9161a0168bfc1cebba280c1c48bb097f2035df90a595c126", "reason": "Planner failed: Planner failed after 1 attempt(s): ValueError: model response contains an incomplete or invalid JSON object: Unterminated string starting at: line 1 column 3332 (char 3331)", "ts": "2026-12-21T20:29:20.066927Z"}
+{"attempt": 1, "duration_seconds": 9.037541, "event": "done", "event_id": "e77d3d097754065806981ae0f3f090b48c364afd7e83aed7b9eb7e575cb7b4fe", "step": 1, "ts": "2026-12-21T21:30:16.500468Z"}
