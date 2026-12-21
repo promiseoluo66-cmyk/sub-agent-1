@@ -11,14 +11,14 @@
   "plan_version": 2,
   "replan_count": 1,
   "max_replans": 2,
-  "total_steps_executed": 19,
+  "total_steps_executed": 20,
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 23,
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T22:09:06.547831Z",
+  "last_updated": "2026-12-21T22:09:07.782770Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 100028,
@@ -388,10 +388,12 @@
         ],
         "reason": "plan revised after failed or incoherent upstream work"
       },
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "status": "running",
+      "attempt_started_at": "2026-12-21T22:09:07.781828Z",
+      "started_at": "2026-12-21T22:09:07.781828Z"
     },
     {
       "id": 18,
