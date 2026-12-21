@@ -32,8 +32,15 @@ def parse_max_run_seconds(value=None):
     return parsed
 
 
+def resolve_max_steps_per_run(task_id, authorized_test_task_id, override_value=None):
+    """Apply the five-step override only to one explicitly allowlisted task."""
+    if not task_id or not authorized_test_task_id or task_id != authorized_test_task_id:
+        return DEFAULT_MAX_STEPS_PER_RUN
+    return parse_max_steps_per_run(override_value)
+
+
 def parse_max_steps_per_run(value=None):
-    """Keep normal runs at two steps; permit only a bounded test override."""
+    """Parse a bounded per-run step count."""
     raw = str(DEFAULT_MAX_STEPS_PER_RUN if value is None else value)
     try:
         parsed = int(raw)
