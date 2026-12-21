@@ -16,7 +16,6 @@ from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
 from planner_resilience import (
-    PLANNER_MAX_OUTPUT_TOKENS,
     PLANNER_REASONING_EFFORT,
     planner_error_is_retryable,
     planner_output_token_limit,
