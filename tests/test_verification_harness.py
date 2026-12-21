@@ -54,6 +54,15 @@ class VerificationHarnessTests(unittest.TestCase):
         }]})
         self.assertEqual(run_verification(self.root)["status"], "failed")
 
+    def test_overall_deadline_defers_remaining_checks(self):
+        self.write_manifest({"schema_version": 1, "checks": [{
+            "argv": [sys.executable, "-c", "print('should-not-run')"],
+            "timeout_seconds": 10
+        }]})
+        report = run_verification(self.root, deadline=__import__("time").monotonic() - 1)
+        self.assertEqual(report["status"], "deferred")
+        self.assertEqual(report["results"][0]["status"], "deferred")
+
     def test_missing_manifest_is_skipped(self):
         self.assertEqual(run_verification(self.root)["status"], "skipped")
 

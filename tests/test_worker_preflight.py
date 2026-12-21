@@ -27,6 +27,21 @@ class WorkerPreflightTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 120", workflow)
         self.assertNotIn("timeout-minutes: 350", workflow)
 
+    def test_worker_deadline_is_configured_before_state_load_and_planner(self):
+        from pathlib import Path
+        source = Path("worker_loop.py").read_text()
+        main = source.split("def main():", 1)[1]
+        self.assertLess(main.index("configure_deadline("), main.index("state = load_state()"))
+        self.assertIn("timeout=remaining_timeout(120)", source)
+        self.assertIn("run_deadline = time.monotonic() + max_run_seconds - 300", main)
+
+    def test_b2_requests_have_bounded_connect_read_and_retry_settings(self):
+        from pathlib import Path
+        source = Path("b2_workspace.py").read_text()
+        self.assertIn("connect_timeout=10", source)
+        self.assertIn("read_timeout=30", source)
+        self.assertIn('retries={"max_attempts": 2, "mode": "standard"}', source)
+
     def test_plan_accepts_25_steps(self):
         steps = [{"id": index} for index in range(1, 26)]
         self.assertEqual(len(validate_plan_size(steps)), MAX_PLAN_STEPS)

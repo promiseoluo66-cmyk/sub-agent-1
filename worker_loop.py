@@ -21,6 +21,7 @@ from planner_resilience import (
     planner_error_is_retryable,
     planner_response_is_empty,
 )
+from runtime_budget import configure_deadline, remaining_timeout, remaining_seconds, RuntimeBudgetExpired
 from worker_preflight import (
     parse_max_run_seconds,
     resolve_max_steps_per_run,
@@ -311,7 +312,7 @@ def run_cmd(cmd, timeout=300, cwd=None):
         raise ValueError("MAX_VERIFY_TIMEOUT_SECONDS must be an integer") from exc
     if not 1 <= ceiling <= 1800:
         raise ValueError("MAX_VERIFY_TIMEOUT_SECONDS must be between 1 and 1800")
-    bounded_timeout = min(max(1, int(timeout)), ceiling)
+    bounded_timeout = min(max(1, int(timeout)), ceiling, max(1, int(remaining_timeout(ceiling))))
     if shutil.which("rtk") and not cmd.lstrip().startswith("rtk "):
         cmd = "rtk " + cmd
     return run_isolated_command(cmd, bounded_timeout, cwd=cwd or WORKSPACE_ROOT)
@@ -388,6 +389,7 @@ def planner(state, max_attempts=2, root=None):
                 max_tokens=output_limit,
                 temperature=0.2,
                 extra_body={"reasoning_effort": PLANNER_REASONING_EFFORT},
+                timeout=remaining_timeout(120),
             )
             status = raw.status_code
             content_type = raw.headers.get("content-type", "unknown")
@@ -418,7 +420,7 @@ def planner(state, max_attempts=2, root=None):
             emit_event("planner_completed", state.get("task_id"), attempts=attempt, planned_steps=len(steps))
             return steps
 
-        except BudgetExceeded:
+        except (BudgetExceeded, RuntimeBudgetExpired):
             raise
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
@@ -500,6 +502,7 @@ def builder(state, step, max_attempts=2, root=None):
                 messages=messages,
                 max_tokens=output_limit,
                 temperature=0.2,
+                timeout=remaining_timeout(120),
             )
             response = raw.parse()
             usage = response.usage
@@ -564,7 +567,7 @@ def builder(state, step, max_attempts=2, root=None):
             )
             return path
 
-        except BudgetExceeded:
+        except (BudgetExceeded, RuntimeBudgetExpired):
             raise
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
@@ -621,6 +624,9 @@ def emit_report(state):
 
 
 def main():
+    max_run_seconds = parse_max_run_seconds(os.environ.get("MAX_RUN_SECONDS"))
+    configure_deadline(max_run_seconds, reserve_seconds=300)
+    run_deadline = time.monotonic() + max_run_seconds - 300
     state = load_state()
 
     if EVENT == "run_task":
@@ -731,6 +737,13 @@ def main():
             state["status"] = "in_progress"
             state["blocked_reason"] = None
             save_state(state)
+        except RuntimeBudgetExpired as exc:
+            state["status"] = "in_progress"
+            state.setdefault("history", []).append({"event": "planner_runtime_checkpoint", "reason": str(exc), "ts": now()})
+            save_state(state)
+            set_output("continue_payload", json.dumps({"task_id": state["task_id"], "project_id": state.get("project_id"), "ref": "main"}))
+            set_output("action", "continue")
+            return
         except Exception as exc:
             state["status"] = "blocked"
             state["blocked_reason"] = f"Planner failed: {safe_response_excerpt(exc, 500)}"
@@ -746,10 +759,6 @@ def main():
     started = parse_time(state["started_at"])
     max_hours = float(state.get("max_total_hours", 12))
     steps_this_run = 0
-    max_run_seconds = parse_max_run_seconds(
-        os.environ.get("MAX_RUN_SECONDS")
-    )
-    run_deadline = time.monotonic() + max_run_seconds
 
     state["steps"] = order_steps(state["steps"])
     for step in state["steps"]:
@@ -788,6 +797,10 @@ def main():
                 save_state(state)
                 break
             if steps_this_run >= state.get("max_steps_per_run", 40) or time.monotonic() >= run_deadline:
+                if step.get("status") == "running":
+                    step["status"] = "pending"
+                    step["last_error"] = "run deadline reached before attempt started"
+                    save_state(state)
                 break
             step["attempts"] += 1
             step["status"] = "running"
@@ -833,6 +846,13 @@ def main():
                 step["status"] = "retrying"
                 step["last_error"] = out[-1500:]
                 emit_event("step_verification_failed", state.get("task_id"), step_id=str(step.get("id")), attempt=step["attempts"], duration_seconds=elapsed, verification_exit_code=rc, error=safe_response_excerpt(step["last_error"], 500))
+            except RuntimeBudgetExpired as exc:
+                step["status"] = "pending"
+                step["last_error"] = str(exc)
+                step["attempt_completed_at"] = now()
+                state.setdefault("history", []).append({"event": "step_runtime_checkpoint", "step_id": step.get("id"), "ts": now()})
+                save_state(state)
+                break
             except WorkspaceError as exc:
                 step["status"] = "blocked"
                 step["attempt_completed_at"] = now()
@@ -875,6 +895,11 @@ def main():
                     state["blocked_reason"] = str(exc)
                     save_state(state)
                     break
+                except RuntimeBudgetExpired as exc:
+                    state["status"] = "in_progress"
+                    state.setdefault("history", []).append({"event": "replanner_runtime_checkpoint", "reason": str(exc), "ts": now()})
+                    save_state(state)
+                    break
                 except Exception as exc:
                     state["status"] = "blocked"
                     state["blocked_reason"] = f"Re-planner failed: {safe_response_excerpt(exc, 400)}"
@@ -902,7 +927,7 @@ def main():
             })
             save_state(state)
 
-    if state["status"] == "in_progress" and all(s["done"] for s in state["steps"]):
+    if state["status"] == "in_progress" and all(s["done"] for s in state["steps"]) and time.monotonic() < run_deadline:
         fails = []
         for cmd in done_commands():
             neg = cmd.startswith("!")
@@ -936,6 +961,9 @@ def main():
                     except BudgetExceeded as exc:
                         state["status"] = "blocked"
                         state["blocked_reason"] = str(exc)
+                    except RuntimeBudgetExpired as exc:
+                        state["status"] = "in_progress"
+                        state.setdefault("history", []).append({"event": "replanner_runtime_checkpoint", "reason": str(exc), "ts": now()})
                     except Exception as exc:
                         state["status"] = "blocked"
                         state["blocked_reason"] = f"Re-planner failed: {safe_response_excerpt(exc, 400)}"
@@ -951,7 +979,7 @@ def main():
                         "Coherence check failed: " + ", ".join(codes[:12])
                     )[:500]
             else:
-                verification = run_verification(WORKSPACE_ROOT)
+                verification = run_verification(WORKSPACE_ROOT, deadline=run_deadline)
                 state["verification_report"] = verification
                 emit_event("e2e_verification_completed", state.get("task_id"), status=verification.get("status"), results=len(verification.get("results", [])))
                 state.setdefault("history", []).append({
@@ -960,7 +988,10 @@ def main():
                     "result_count": len(verification.get("results", [])),
                     "ts": now(),
                 })
-                if verification.get("status") == "failed":
+                if verification.get("status") == "deferred":
+                    state["status"] = "in_progress"
+                    state.setdefault("history", []).append({"event": "e2e_verification_deferred", "reason": verification.get("reason"), "ts": now()})
+                elif verification.get("status") == "failed":
                     failures = [
                         result for result in verification.get("results", [])
                         if result.get("status") == "failed"

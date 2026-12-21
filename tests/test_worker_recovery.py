@@ -165,6 +165,22 @@ class RecoverySafetyTests(unittest.TestCase):
         self.assertEqual(state["workspace_backend"], "backblaze_b2")
         self.assertEqual(state["history"][-1]["reason"], "no_plan_to_reconcile")
 
+    def test_running_step_is_reverified_and_normalized_on_recovery(self):
+        state = {
+            "status": "blocked", "history": [],
+            "steps": [{"id": "interrupted", "target_file": "src/app.py", "verify": "check",
+                       "status": "running", "done": False, "attempts": 1}],
+        }
+        commands = []
+        verified = reconcile_blocked_state(
+            state, lambda command: commands.append(command) or (0, "verified"),
+            file_exists=lambda path: True,
+        )
+        self.assertEqual(commands, ["check"])
+        self.assertEqual(verified, ["interrupted"])
+        self.assertTrue(state["steps"][0]["done"])
+        self.assertEqual(state["steps"][0]["status"], "completed")
+
     def test_rejects_non_blocked_state(self):
         state = self._state()
         state["status"] = "in_progress"

@@ -124,7 +124,7 @@ def _assertions(command, result, root):
     return failures
 
 
-def run_verification(root=".", manifest=DEFAULT_MANIFEST):
+def run_verification(root=".", manifest=DEFAULT_MANIFEST, deadline=None):
     """Run a recipe manifest and return a serializable audit report."""
     root = Path(root).resolve()
     manifest_path = _relative_path(manifest, root, "manifest")
@@ -145,6 +145,13 @@ def run_verification(root=".", manifest=DEFAULT_MANIFEST):
         raise VerificationError(f"verification recipe exceeds {MAX_COMMANDS} total commands")
 
     report = {"schema_version": 1, "status": "passed", "results": [], "started_at": time.time()}
+    def bounded_timeout(requested):
+        if deadline is None:
+            return requested
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("worker runtime deadline reached during E2E verification")
+        return max(1, min(requested, int(remaining)))
     processes = []
     service_logs = []
     try:
@@ -156,8 +163,8 @@ def run_verification(root=".", manifest=DEFAULT_MANIFEST):
                                        stdout=log, stderr=subprocess.STDOUT, text=True)
             processes.append((service, process, ready_file))
             service_logs.append(log)
-            deadline = time.monotonic() + _timeout(service_spec.get("startup_timeout_seconds", 30), service["name"])
-            while time.monotonic() < deadline and process.poll() is None and not ready_file.exists():
+            startup_deadline = time.monotonic() + bounded_timeout(_timeout(service_spec.get("startup_timeout_seconds", 30), service["name"]))
+            while time.monotonic() < startup_deadline and process.poll() is None and not ready_file.exists():
                 time.sleep(0.1)
             if process.poll() is not None or not ready_file.exists():
                 raise VerificationError(f"service {service['name']} failed to become ready")
@@ -166,7 +173,7 @@ def run_verification(root=".", manifest=DEFAULT_MANIFEST):
         for index, check_spec in enumerate(checks):
             command = _command(check_spec, root, f"check_{index + 1}")
             result = subprocess.run(command["argv"], cwd=command["cwd"], env=command["env"],
-                                    capture_output=True, text=True, timeout=command["timeout"], shell=False)
+                                    capture_output=True, text=True, timeout=bounded_timeout(command["timeout"]), shell=False)
             failures = _assertions(command, result, root)
             report["results"].append({
                 "name": command["name"], "status": "failed" if failures else "passed",
@@ -176,6 +183,10 @@ def run_verification(root=".", manifest=DEFAULT_MANIFEST):
             if failures:
                 report["status"] = "failed"
                 break
+    except TimeoutError as exc:
+        report["status"] = "deferred"
+        report["reason"] = str(exc)
+        report["results"].append({"name": "runtime_deadline", "status": "deferred", "failures": [str(exc)]})
     except subprocess.TimeoutExpired as exc:
         report["status"] = "failed"
         report["results"].append({"name": "timeout", "status": "failed", "failures": [str(exc)]})
@@ -199,7 +210,7 @@ def run_verification(root=".", manifest=DEFAULT_MANIFEST):
             try:
                 command = _command(teardown_spec, root, f"teardown_{index + 1}")
                 result = subprocess.run(command["argv"], cwd=command["cwd"], env=command["env"],
-                                        capture_output=True, text=True, timeout=command["timeout"], shell=False)
+                                        capture_output=True, text=True, timeout=min(command["timeout"], 5), shell=False)
                 failures = _assertions(command, result, root)
                 report["results"].append({"name": command["name"] + ":teardown",
                                           "status": "failed" if failures else "passed", "failures": failures})

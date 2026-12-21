@@ -160,6 +160,9 @@ class B2Workspace:
                 region_name=region,
                 config=Config(
                     signature_version="s3v4",
+                    connect_timeout=10,
+                    read_timeout=30,
+                    retries={"max_attempts": 2, "mode": "standard"},
                     s3={"addressing_style": "path"},
                 ),
             )

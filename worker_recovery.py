@@ -1,6 +1,7 @@
 """Safe reconciliation of persisted blocked worker tasks before resuming them."""
 
 from pathlib import Path
+import datetime
 
 from worker_safety import validate_relative_target
 from dependency_recovery import dependency_graph, invalidate_downstream
@@ -52,6 +53,10 @@ def reconcile_blocked_state(state, verify_command, file_exists=None, root="."):
         if not isinstance(command, str) or not command.strip():
             raise ValueError("persisted step is missing its verification command")
 
+        # A persisted running state is an interrupted attempt, never proof of completion.
+        if step.get("status") == "running":
+            step["status"] = "pending"
+            step["last_error"] = "previous worker run ended before the step checkpoint"
         if not exists(target):
             step["done"] = False
             step["attempts"] = 0
@@ -68,6 +73,8 @@ def reconcile_blocked_state(state, verify_command, file_exists=None, root="."):
             return_code, output = 1, str(exc)
         if return_code == 0:
             step["done"] = True
+            step["status"] = "completed"
+            step["completed_at"] = step.get("completed_at") or datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
             step["last_error"] = None
             verified.append(step.get("id"))
         else:
