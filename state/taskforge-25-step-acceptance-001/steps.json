@@ -73,11 +73,19 @@
     {
       "id": 5,
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null,
-      "status": "running",
+      "status": "completed",
       "attempt_started_at": "2026-12-21T21:32:35.070308Z",
-      "started_at": "2026-12-21T21:32:35.070308Z"
+      "started_at": "2026-12-21T21:32:35.070308Z",
+      "duration_seconds": 13.16,
+      "attempt_completed_at": "2026-12-21T21:32:48.230189Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": ""
+      },
+      "completed_at": "2026-12-21T21:32:48.230400Z"
     },
     {
       "id": 6,
