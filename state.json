@@ -11,14 +11,14 @@
   "plan_version": 1,
   "replan_count": 0,
   "max_replans": 2,
-  "total_steps_executed": 8,
+  "total_steps_executed": 9,
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 12,
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:33:14.571399Z",
+  "last_updated": "2026-12-21T21:33:15.649085Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 36038,
@@ -219,9 +219,12 @@
       "depends_on": [
         3
       ],
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
-      "last_error": null
+      "last_error": null,
+      "status": "running",
+      "attempt_started_at": "2026-12-21T21:33:15.648358Z",
+      "started_at": "2026-12-21T21:33:15.648358Z"
     },
     {
       "id": 9,
