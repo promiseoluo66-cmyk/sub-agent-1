@@ -314,9 +314,16 @@ def build_step_context(state, step, root="."):
         ),
     }
     encoded = json.dumps(payload, ensure_ascii=False)
-    # Avoid sending the target file twice: it is already present in relevant_files.
-    if any(item["path"] == step.get("target_file") for item in files):
-        payload["existing_target_content"] = None
+    # Keep the target's complete current contents in its dedicated field rather
+    # than duplicating the same bytes in relevant_files.
+    target_content = next(
+        (item["content"] for item in files if item["path"] == step.get("target_file")),
+        None,
+    )
+    payload["relevant_files"] = [
+        item for item in files if item["path"] != step.get("target_file")
+    ]
+    payload["existing_target_content"] = target_content
 
     # Enforce the token budget, not just a character budget. The estimator is
     # deliberately rerun after each deterministic reduction so a large source
@@ -339,10 +346,7 @@ def build_step_context(state, step, root="."):
     # Remove lowest-ranked supporting files first, never the current target.
     target_path = step.get("target_file")
     while estimated > limits["max_context_tokens"]:
-        removable = [
-            index for index, item in enumerate(payload["relevant_files"])
-            if item.get("path") != target_path
-        ]
+        removable = list(range(len(payload["relevant_files"])))
         if not removable:
             break
         payload["relevant_files"].pop(removable[-1])
