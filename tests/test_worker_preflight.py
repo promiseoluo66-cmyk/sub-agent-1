@@ -14,6 +14,12 @@ from worker_preflight import (
 
 
 class WorkerPreflightTests(unittest.TestCase):
+    def test_workflow_job_timeout_is_bounded_to_two_hours(self):
+        from pathlib import Path
+        workflow = Path(".github/workflows/agent.yml").read_text()
+        self.assertIn("timeout-minutes: 120", workflow)
+        self.assertNotIn("timeout-minutes: 350", workflow)
+
     def test_plan_accepts_25_steps(self):
         steps = [{"id": index} for index in range(1, 26)]
         self.assertEqual(len(validate_plan_size(steps)), MAX_PLAN_STEPS)
