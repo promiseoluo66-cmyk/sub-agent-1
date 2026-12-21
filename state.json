@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T22:14:09.046639Z",
+  "last_updated": "2026-12-21T22:14:11.587280Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 159772,
@@ -348,11 +348,19 @@
       "verify": "python -m py_compile tests/test_backup.py",
       "depends_on": [],
       "attempts": 1,
-      "done": false,
+      "done": true,
       "last_error": null,
-      "status": "running",
+      "status": "completed",
       "attempt_started_at": "2026-12-21T22:13:54.902191Z",
-      "started_at": "2026-12-21T22:13:54.902191Z"
+      "started_at": "2026-12-21T22:13:54.902191Z",
+      "duration_seconds": 16.684,
+      "attempt_completed_at": "2026-12-21T22:14:11.586632Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": ""
+      },
+      "completed_at": "2026-12-21T22:14:11.586836Z"
     },
     {
       "id": "v3-7",
@@ -898,6 +906,13 @@
       "event_id": "b36670bbbffffc6e5f0138ce7ba655e045aaa5bf67cd19074a8b0e5c1c4776ff",
       "step": "v3-5",
       "ts": "2026-12-21T22:13:05.185822Z"
+    },
+    {
+      "step": "v3-6",
+      "event": "done",
+      "duration_seconds": 16.684407,
+      "attempt": 1,
+      "ts": "2026-12-21T22:14:11.586841Z"
     }
   ]
 }
