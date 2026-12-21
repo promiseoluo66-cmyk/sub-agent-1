@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T22:14:55.900722Z",
+  "last_updated": "2026-12-21T22:14:58.512576Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 176183,
@@ -533,10 +533,17 @@
       ],
       "attempts": 1,
       "done": false,
-      "last_error": null,
-      "status": "running",
+      "last_error": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n",
+      "status": "retrying",
       "attempt_started_at": "2026-12-21T22:14:36.174074Z",
-      "started_at": "2026-12-21T22:14:36.174074Z"
+      "started_at": "2026-12-21T22:14:36.174074Z",
+      "duration_seconds": 22.338,
+      "attempt_completed_at": "2026-12-21T22:14:58.512092Z",
+      "verification": {
+        "exit_code": 1,
+        "passed": false,
+        "output_excerpt": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n"
+      }
     },
     {
       "id": 20,
