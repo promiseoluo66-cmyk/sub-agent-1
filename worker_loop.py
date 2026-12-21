@@ -1093,7 +1093,10 @@ def main():
                         "Coherence check failed: " + ", ".join(codes[:12])
                     )[:500]
             else:
-                verification = run_verification(\n                    WORKSPACE_ROOT, deadline=run_deadline,\n                    base_env=verification_environment(WORKSPACE_ROOT),\n                )
+                verification = run_verification(
+                    WORKSPACE_ROOT, deadline=run_deadline,
+                    base_env=verification_environment(WORKSPACE_ROOT),
+                )
                 state["verification_report"] = verification
                 emit_event("e2e_verification_completed", state.get("task_id"), status=verification.get("status"), results=len(verification.get("results", [])))
                 state.setdefault("history", []).append({
