@@ -7,7 +7,7 @@ from worker_safety import atomic_write_json, atomic_write_text, validate_relativ
 from execution_hardening import retry_delay_seconds, retryable_provider_error, run_isolated_command
 from worker_reporting import build_report_payload
 from task_state import load_current_state, load_task_state, save_partitioned_state
-from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
+from task_budgets import BudgetExceeded, build_continuation_payload, prepare_llm_call, settle_llm_call
 from context_manager import build_planner_context, build_step_context
 from coherence_checker import check_coherence
 from replanner import replan_trigger, apply_replanned_plan
@@ -662,7 +662,7 @@ def checkpoint_for_continuation(state, reason, event_name):
     state["blocked_reason"] = None
     state.setdefault("history", []).append({"event": event_name, "reason": str(reason)[:500], "ts": now()})
     save_state(state)
-    set_output("continue_payload", json.dumps({"task_id": state["task_id"], "project_id": state.get("project_id"), "ref": "main"}))
+    set_output("continue_payload", json.dumps(build_continuation_payload(state)))
     set_output("action", "continue")
 
 
@@ -790,7 +790,7 @@ def main():
             state["status"] = "in_progress"
             state.setdefault("history", []).append({"event": "planner_runtime_checkpoint", "reason": str(exc), "ts": now()})
             save_state(state)
-            set_output("continue_payload", json.dumps({"task_id": state["task_id"], "project_id": state.get("project_id"), "ref": "main"}))
+            set_output("continue_payload", json.dumps(build_continuation_payload(state)))
             set_output("action", "continue")
             return
         except Exception as exc:
@@ -1069,7 +1069,7 @@ def main():
             emit_report(state)
         else:
             save_state(state)
-            set_output("continue_payload", json.dumps({"task_id": state["task_id"], "project_id": state.get("project_id"), "ref": "main"}))
+            set_output("continue_payload", json.dumps(build_continuation_payload(state)))
             set_output("action", "continue")
 
 if __name__ == "__main__":
