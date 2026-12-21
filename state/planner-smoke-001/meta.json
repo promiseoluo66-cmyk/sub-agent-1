@@ -1,0 +1,38 @@
+{
+  "task_id": "planner-smoke-001",
+  "project_id": "planner-smoke-001",
+  "goal": "Create exactly one file named \"hello.py\" containing a minimal Python program that prints \"hello\".  Requirements:  - Keep the implementation to one file. - Do not add unnecessary features, dependencies, or documentation. - Run the program and verify its output is exactly \"hello\". - Complete the task and submit the normal final agent report. - This is a planner and reporting smoke test, not a larger application project.",
+  "status": "pending",
+  "max_step_retries": 2,
+  "relay_count": 0,
+  "max_relays": 20,
+  "max_total_hours": 12,
+  "max_steps_per_run": 2,
+  "max_total_steps": 120,
+  "plan_version": 1,
+  "replan_count": 0,
+  "max_replans": 2,
+  "total_steps_executed": 0,
+  "token_budget": 50000,
+  "max_llm_calls": 10,
+  "llm_calls_used": 0,
+  "reserved_tokens": 0,
+  "usage_unavailable": false,
+  "started_at": "2026-12-21T17:33:13.976983Z",
+  "last_updated": "2026-12-21T17:33:13.977010Z",
+  "blocked_reason": null,
+  "token_usage": {
+    "input": 0,
+    "output": 0
+  },
+  "context_limits": {
+    "max_context_tokens": 12000,
+    "max_context_chars": 48000,
+    "max_file_chars": 12000,
+    "max_total_file_chars": 24000,
+    "max_history_events": 8,
+    "max_summary_chars": 6000,
+    "max_inventory_files": 250
+  },
+  "schema_version": 1
+}
