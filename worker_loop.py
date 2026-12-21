@@ -17,7 +17,7 @@ from observability import emit_event, write_task_artifacts
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
 from worker_preflight import (
     parse_max_run_seconds,
-    parse_max_steps_per_run,
+    resolve_max_steps_per_run,
     validate_plan_size,
 )
 
@@ -191,8 +191,10 @@ def save_state(state, include_paths=None):
 
 
 def fresh_state(task, task_id):
-    max_steps_per_run = parse_max_steps_per_run(
-        os.environ.get("MAX_STEPS_PER_RUN")
+    max_steps_per_run = resolve_max_steps_per_run(
+        task_id,
+        os.environ.get("PRE_RUN_TEST_TASK_ID", "").strip(),
+        os.environ.get("PRE_RUN_TEST_MAX_STEPS_PER_RUN"),
     )
     return {
         "task_id": task_id,
