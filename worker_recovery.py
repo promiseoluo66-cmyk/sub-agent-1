@@ -52,6 +52,10 @@ def reconcile_blocked_state(state, verify_command, file_exists=None, root="."):
         if not isinstance(command, str) or not command.strip():
             raise ValueError("persisted step is missing its verification command")
 
+        # A persisted running state is an interrupted attempt, never proof of completion.
+        if step.get("status") == "running":
+            step["status"] = "pending"
+            step["last_error"] = "previous worker run ended before the step checkpoint"
         if not exists(target):
             step["done"] = False
             step["attempts"] = 0
