@@ -39,7 +39,6 @@ class B2WorkspaceTests(unittest.TestCase):
 
     def test_from_env_fails_closed_when_b2_credentials_are_missing(self):
         with patch.dict("os.environ", {
-            "B2_ACCOUNT_ID": "",
             "B2_ACCESS_KEY_ID": "",
             "B2_SECRET_ACCESS_KEY": "",
             "B2_BUCKET": "",
