@@ -1,7 +1,7 @@
 {
   "project_id": "taskforge-25-step-acceptance-001",
   "goal": "Build TaskForge, a complete Python command-line task manager.  Requirements:  1. Create, view, update and delete tasks. 2. Support Low, Medium and High priorities. 3. Support Pending, In Progress and Completed statuses. 4. Search and filter tasks. 5. Persist data using JSON. 6. Implement backup and recovery. 7. Implement import and export. 8. Include a complete test suite with unit and CLI tests. 9. Include pyproject.toml and clear README documentation. 10. Include \".agent/verification.json\" for automated end-to-end verification.  Acceptance criteria:  - Complete all 25 planned deliverables. - Preserve project files across worker runs using private Backblaze B2. - Demonstrate interruption recovery without losing completed work. - Demonstrate coherence checking by detecting an intentionally introduced interface defect. - Demonstrate replanning and repair without repeating completed steps. - Pass the end-to-end verification manifest. - Enforce the approved task-wide budget of 1,000,000 tokens and 60 LLM calls. - Produce a final execution report with metrics and diagnostics.  Use Python, a terminal CLI and JSON persistence. Keep the project coherent, tested and documented.",
-  "status": "blocked",
+  "status": "in_progress",
   "max_step_retries": 2,
   "relay_count": 2,
   "max_relays": 20,
@@ -18,8 +18,8 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:37:20.533075Z",
-  "blocked_reason": "Re-planner failed: step 9 references missing dependencies: v2-8",
+  "last_updated": "2026-12-21T22:05:27.131634Z",
+  "blocked_reason": null,
   "token_usage": {
     "input": 46608,
     "output": 73151
@@ -215,10 +215,10 @@
         "src/taskforge/models.py"
       ],
       "depends_on": [],
-      "attempts": 2,
+      "attempts": 0,
       "done": false,
-      "last_error": "Builder context requires approximately 13159 tokens; limit is 12000",
-      "status": "failed",
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending",
       "attempt_started_at": "2026-12-21T21:35:37.148488Z",
       "started_at": "2026-12-21T21:35:34.174185Z",
       "duration_seconds": 3.076,
@@ -243,7 +243,7 @@
       },
       "attempts": 0,
       "done": false,
-      "last_error": null,
+      "last_error": "deliverable missing during blocked-task recovery",
       "status": "pending"
     },
     {
@@ -259,7 +259,8 @@
       ],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": 10,
@@ -277,7 +278,7 @@
       },
       "attempts": 0,
       "done": false,
-      "last_error": null,
+      "last_error": "deliverable missing during blocked-task recovery",
       "status": "pending"
     },
     {
@@ -292,7 +293,8 @@
       "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": "v2-11",
@@ -309,7 +311,8 @@
       ],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": 17,
@@ -328,7 +331,7 @@
       },
       "attempts": 0,
       "done": false,
-      "last_error": null,
+      "last_error": "deliverable missing during blocked-task recovery",
       "status": "pending"
     },
     {
@@ -349,7 +352,7 @@
       },
       "attempts": 0,
       "done": false,
-      "last_error": null,
+      "last_error": "deliverable missing during blocked-task recovery",
       "status": "pending"
     },
     {
@@ -363,7 +366,8 @@
       "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": 19,
@@ -381,7 +385,7 @@
       },
       "attempts": 0,
       "done": false,
-      "last_error": null,
+      "last_error": "deliverable missing during blocked-task recovery",
       "status": "pending"
     },
     {
@@ -397,7 +401,8 @@
       ],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": 20,
@@ -415,7 +420,7 @@
       },
       "attempts": 0,
       "done": false,
-      "last_error": null,
+      "last_error": "deliverable missing during blocked-task recovery",
       "status": "pending"
     },
     {
@@ -431,7 +436,8 @@
       ],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": "v2-20",
@@ -447,7 +453,8 @@
       ],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": 21,
@@ -465,7 +472,7 @@
       },
       "attempts": 0,
       "done": false,
-      "last_error": null,
+      "last_error": "deliverable missing during blocked-task recovery",
       "status": "pending"
     },
     {
@@ -479,7 +486,8 @@
       "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": "v2-14",
@@ -492,7 +500,8 @@
       "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": "v2-15",
@@ -505,7 +514,8 @@
       "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": "v2-16",
@@ -518,7 +528,8 @@
       "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": "v2-17",
@@ -531,7 +542,8 @@
       "depends_on": [],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": "v2-21",
@@ -546,7 +558,8 @@
       ],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": "v2-22",
@@ -558,7 +571,8 @@
       ],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     },
     {
       "id": "v2-23",
@@ -570,7 +584,8 @@
       ],
       "attempts": 0,
       "done": false,
-      "last_error": null
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending"
     }
   ],
   "verification": {},
@@ -719,16 +734,29 @@
     },
     {
       "event": "replan_failed",
+      "event_id": "730a09703997343cf65429436248db4b9db84718a14aaba8c0e763b8670e4855",
+      "reason": "Re-planner failed: step 9 references missing dependencies: v2-8",
       "trigger": {
-        "kind": "repeated_step_failure",
-        "reason": "Builder context requires approximately 13159 tokens; limit is 12000",
-        "failed_step_id": "v2-8",
         "affected_paths": [
           "src/taskforge/io_transfer.py"
-        ]
+        ],
+        "failed_step_id": "v2-8",
+        "kind": "repeated_step_failure",
+        "reason": "Builder context requires approximately 13159 tokens; limit is 12000"
       },
-      "reason": "Re-planner failed: step 9 references missing dependencies: v2-8",
       "ts": "2026-12-21T21:37:20.533068Z"
+    },
+    {
+      "event": "blocked_task_reconciled",
+      "verified_steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
     }
   ]
 }
