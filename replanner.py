@@ -146,13 +146,36 @@ def apply_replanned_plan(state, proposed_steps, trigger):
             raise ValueError(f"depends_on for replanned step {item['id']} must be a list")
         item["depends_on"] = [id_map.get(str(dep), str(dep)) for dep in dependencies]
 
-    # Reconnect preserved descendants to replacement steps when their prerequisite
-    # was the failed/replaced step; otherwise the old edge would dangle.
-    for item in preserved:
+    # Reconnect the failed step's old identifier to its replacement. A revised
+    # Planner may renumber source IDs (for example old "v2-8" -> proposed "8"),
+    # so dependency remapping must use the failed deliverable path as the stable
+    # identity rather than assuming the old ID appears verbatim in id_map.
+    failed_step = next(
+        (step for step in old_steps if str(step.get("id")) == str(failed_id)),
+        None,
+    )
+    replacement_id = None
+    if failed_step and failed_step.get("target_file"):
+        replacement = next(
+            (step for step in new_steps
+             if step.get("target_file") == failed_step.get("target_file")),
+            None,
+        )
+        if replacement:
+            replacement_id = str(replacement["id"])
+
+    def remap_dependency(dependency):
+        dependency_id = str(dependency)
+        if dependency_id == str(failed_id) and replacement_id is not None:
+            return replacement_id
+        return id_map.get(dependency_id, dependency_id)
+
+    # Remap both replacement-plan edges and preserved downstream edges.
+    for item in new_steps + preserved:
         dependencies = item.get("depends_on", [])
         if not isinstance(dependencies, list):
-            raise ValueError(f"depends_on for preserved step {item.get('id')} must be a list")
-        item["depends_on"] = [id_map.get(str(dep), str(dep)) for dep in dependencies]
+            raise ValueError(f"depends_on for replanned step {item.get('id')} must be a list")
+        item["depends_on"] = [remap_dependency(dep) for dep in dependencies]
 
     candidate_steps = preserved + new_steps
     dependency_graph(candidate_steps)  # Includes preserved/new cross-plan edges.
