@@ -45,22 +45,27 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
+        timeout-minutes: 5
         with:
           fetch-depth: 0
       - uses: actions/setup-python@v5
+        timeout-minutes: 5
         with:
           python-version: "3.11"
       - name: Install tools
+        timeout-minutes: 10
         run: |
-          pip install requests openai boto3
-          pip install skeletree || true
-          curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh || true
+          pip install --disable-pip-version-check --no-input --timeout 30 --retries 1 requests openai boto3
+          pip install --disable-pip-version-check --no-input --timeout 30 --retries 1 skeletree || true
+          curl -fsSL --connect-timeout 10 --max-time 60 https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh || true
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Configure git identity
+        timeout-minutes: 2
         run: |
           git config user.name "agent-bot"
           git config user.email "agent-bot@users.noreply.github.com"
       - name: Run worker
+        timeout-minutes: 80
         id: worker
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
@@ -82,6 +87,7 @@ jobs:
           # The worker applies this override only when TASK_ID exactly matches the allowlisted test task ID.
           PRE_RUN_TEST_TASK_ID: ${{ vars.PRE_RUN_TEST_TASK_ID || '' }}
           PRE_RUN_TEST_MAX_STEPS_PER_RUN: ${{ vars.PRE_RUN_TEST_MAX_STEPS_PER_RUN || '2' }}
+          MAX_RUN_SECONDS: '4500'
           MAX_LLM_CALLS: ${{ github.event.client_payload.max_llm_calls || inputs.max_llm_calls || '60' }}
           MAX_TOKENS: ${{ github.event.client_payload.max_tokens || inputs.max_tokens || '3000000' }}
           MAX_CONTEXT_TOKENS: ${{ github.event.client_payload.max_context_tokens || '12000' }}
@@ -93,6 +99,7 @@ jobs:
           MAX_CONTEXT_INVENTORY_FILES: ${{ github.event.client_payload.max_context_inventory_files || '250' }}
         run: python worker_loop.py
       - name: Commit state (always)
+        timeout-minutes: 5
         if: always()
         run: |
           git config user.name "agent-bot"
@@ -103,6 +110,7 @@ jobs:
           git pull --rebase
           git push
       - name: Upload observability bundle
+        timeout-minutes: 5
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -111,6 +119,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
       - name: Finalize report metadata
+        timeout-minutes: 2
         id: finalize
         if: steps.worker.outputs.action == 'report'
         env:
@@ -140,6 +149,7 @@ jobs:
               output.write(f"{delimiter}\n")
           PY
       - name: Continue loop
+        timeout-minutes: 5
         if: steps.worker.outputs.action == 'continue'
         uses: peter-evans/repository-dispatch@v3
         with:
@@ -148,6 +158,7 @@ jobs:
           event-type: continue_loop
           client-payload: ${{ steps.worker.outputs.continue_payload }}
       - name: Report to boss
+        timeout-minutes: 5
         if: steps.worker.outputs.action == 'report'
         uses: peter-evans/repository-dispatch@v3
         with:
