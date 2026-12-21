@@ -180,6 +180,15 @@ def classify_missing_dependency(output: str, root: str | Path,
             "allowlisted": name in data.get(language, {})}
 
 
+def retry_with_builder_correction(language: str, name: str, builder_callback,
+                                   provision_callback, verify_callback):
+    """Ask Builder to fix an unknown dependency, reprovision, and verify again."""
+    feedback = builder_dependency_feedback(language, name)
+    builder_callback(feedback)
+    provision_callback()
+    return verify_callback()
+
+
 def builder_dependency_feedback(language: str, name: str) -> str:
     manifest = "pyproject.toml or requirements.txt" if language == "python" else "package.json"
     return (
