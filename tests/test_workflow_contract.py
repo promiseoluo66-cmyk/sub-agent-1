@@ -41,7 +41,11 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("git add -- state.json state/", workflow)
         self.assertNotIn("git add -A", workflow)
         self.assertIn("PROJECT_ID: ${{ github.event.client_payload.project_id || inputs.project_id || '' }}", workflow)
-        self.assertIn('"project_id": state.get("project_id")', Path("worker_loop.py").read_text(encoding="utf-8"))
+        worker = Path("worker_loop.py").read_text(encoding="utf-8")
+        budgets = Path("task_budgets.py").read_text(encoding="utf-8")
+        self.assertIn("build_continuation_payload", worker)
+        self.assertIn('"project_id": state.get("project_id")', budgets)
+        self.assertGreaterEqual(worker.count("build_continuation_payload(state)"), 3)
 
     def test_final_report_uses_a_real_multiline_output_delimiter(self):
         workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
