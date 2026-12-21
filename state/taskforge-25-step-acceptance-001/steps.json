@@ -21,9 +21,12 @@
     },
     {
       "id": 2,
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
-      "last_error": null
+      "last_error": null,
+      "status": "running",
+      "attempt_started_at": "2026-12-21T21:30:18.030938Z",
+      "started_at": "2026-12-21T21:30:18.030938Z"
     },
     {
       "id": 3,
