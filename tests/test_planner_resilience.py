@@ -52,7 +52,7 @@ class PlannerResilienceTests(unittest.TestCase):
         self.assertEqual(planner_output_token_limit(1), 8192)
         self.assertEqual(planner_output_token_limit(2, "stop"), 8192)
         self.assertEqual(planner_output_token_limit(2, "length"), 12288)
-        self.assertEqual(planner_output_token_limit(3, "length"), 12288)
+        self.assertEqual(planner_output_token_limit(3, "length"), 8192)
 
     def test_non_transient_validation_error_is_not_retryable(self):
         self.assertFalse(planner_error_is_retryable(ValueError("invalid plan")))
