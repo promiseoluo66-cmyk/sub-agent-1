@@ -1,15 +1,21 @@
 """Secure, manifest-first dependency provisioning for isolated project workspaces."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import subprocess
-import sys
+import tempfile
 import venv
 from pathlib import Path
 
 ALLOWLIST_PATH = Path(__file__).with_name("dependency_allowlist.json")
+
+
+def _venv_path(root: Path) -> Path:
+    identity = hashlib.sha256(str(root.resolve()).encode("utf-8")).hexdigest()[:20]
+    return Path(tempfile.gettempdir()) / "taskforge-dependency-envs" / identity
 MISSING_PATTERNS = (
     re.compile(r"No module named ['\"]([A-Za-z_][A-Za-z0-9_]*)['\"]"),
     re.compile(r"ModuleNotFoundError:\s*([A-Za-z_][A-Za-z0-9_]*)"),
@@ -86,16 +92,16 @@ def provision_declared(root: str | Path, timeout: int = 600) -> dict:
     found = detect_manifests(root)
     report = {"manifests": found, "installed": [], "status": "unchanged"}
     if found["pyproject"] or found["requirements"]:
-        venv_dir = root / ".taskforge-venv"
+        venv_dir = _venv_path(root)
         if not venv_dir.exists():
             venv.EnvBuilder(with_pip=True, clear=False).create(venv_dir)
         python = venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         if found["pyproject"]:
-            target = "-e" + (".[test]" if _python_extras(root) else ".")
+            target = ".[test]" if _python_extras(root) else "."
             _run([str(python), "-m", "pip", "install", "--disable-pip-version-check",
-                  "--no-input", "--only-binary=:all:", target], root, timeout)
+                  "--no-input", "--only-binary=:all:", "-e", target], root, timeout)
             report["installed"].append("pyproject")
-        elif found["requirements"]:
+        if found["requirements"]:
             _run([str(python), "-m", "pip", "install", "--disable-pip-version-check",
                   "--no-input", "--only-binary=:all:", "-r", "requirements.txt"], root, timeout)
             report["installed"].append("requirements.txt")
@@ -113,7 +119,7 @@ def provision_declared(root: str | Path, timeout: int = 600) -> dict:
 
 def verification_environment(root: str | Path) -> dict[str, str]:
     root = Path(root).resolve()
-    python = root / ".taskforge-venv" / ("Scripts" if os.name == "nt" else "bin")
+    python = _venv_path(root) / ("Scripts" if os.name == "nt" else "bin")
     node_bin = root / "node_modules" / ".bin"
     prepend = []
     if python.is_dir():
