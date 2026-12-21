@@ -347,7 +347,7 @@
       "attempts": 2,
       "done": false,
       "last_error": "/opt/hostedtoolcache/Python/3.11.18/x64/bin/python: No module named pytest\n",
-      "status": "retrying",
+      "status": "failed",
       "attempt_started_at": "2026-12-21T22:14:59.541078Z",
       "started_at": "2026-12-21T22:14:36.174074Z",
       "duration_seconds": 42.366,
