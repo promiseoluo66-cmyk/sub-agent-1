@@ -1,0 +1,70 @@
+{
+  "python": {
+    "pytest": {
+      "distribution": "pytest",
+      "version": "8.3.5"
+    },
+    "requests": {
+      "distribution": "requests",
+      "version": "2.32.3"
+    },
+    "yaml": {
+      "distribution": "PyYAML",
+      "version": "6.0.2"
+    },
+    "dotenv": {
+      "distribution": "python-dotenv",
+      "version": "1.0.1"
+    },
+    "PIL": {
+      "distribution": "Pillow",
+      "version": "11.1.0"
+    },
+    "httpx": {
+      "distribution": "httpx",
+      "version": "0.28.1"
+    },
+    "click": {
+      "distribution": "click",
+      "version": "8.1.8"
+    },
+    "pydantic": {
+      "distribution": "pydantic",
+      "version": "2.10.6"
+    },
+    "fastapi": {
+      "distribution": "fastapi",
+      "version": "0.115.8"
+    },
+    "flask": {
+      "distribution": "Flask",
+      "version": "3.1.0"
+    },
+    "rich": {
+      "distribution": "rich",
+      "version": "13.9.4"
+    }
+  },
+  "node": {
+    "express": {
+      "package": "express",
+      "version": "4.21.2"
+    },
+    "axios": {
+      "package": "axios",
+      "version": "1.7.9"
+    },
+    "jest": {
+      "package": "jest",
+      "version": "29.7.0"
+    },
+    "vitest": {
+      "package": "vitest",
+      "version": "2.1.8"
+    },
+    "typescript": {
+      "package": "typescript",
+      "version": "5.7.3"
+    }
+  }
+}
