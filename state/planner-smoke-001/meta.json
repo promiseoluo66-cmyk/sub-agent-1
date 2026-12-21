@@ -2,7 +2,7 @@
   "task_id": "planner-smoke-001",
   "project_id": "planner-smoke-001",
   "goal": "Create exactly one file named \"hello.py\" containing a minimal Python program that prints \"hello\".  Requirements:  - Keep the implementation to one file. - Do not add unnecessary features, dependencies, or documentation. - Run the program and verify its output is exactly \"hello\". - Complete the task and submit the normal final agent report. - This is a planner and reporting smoke test, not a larger application project.",
-  "status": "in_progress",
+  "status": "completed",
   "max_step_retries": 2,
   "relay_count": 0,
   "max_relays": 20,
@@ -19,7 +19,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:33:13.976983Z",
-  "last_updated": "2026-12-21T17:33:29.681164Z",
+  "last_updated": "2026-12-21T17:33:30.890352Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 1375,
@@ -45,6 +45,23 @@
     "estimated_context_tokens": 1383,
     "files_included": [],
     "history_events_included": 0
+  },
+  "coherence_report": {
+    "schema_version": 1,
+    "passed": true,
+    "summary": {
+      "files_checked": 1,
+      "errors": 0,
+      "warnings": 0,
+      "findings": 0
+    },
+    "findings": []
+  },
+  "verification_report": {
+    "schema_version": 1,
+    "status": "skipped",
+    "reason": "manifest_not_found",
+    "results": []
   },
   "schema_version": 1
 }

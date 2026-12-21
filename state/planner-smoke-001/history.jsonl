@@ -1,1 +1,3 @@
 {"attempt": 1, "duration_seconds": 6.148393, "event": "done", "event_id": "d636e3a457799f6100f3231a5979a160cc17aa693f6721b958577883db0d692d", "step": 1, "ts": "2026-12-21T17:33:29.680567Z"}
+{"errors": 0, "event": "coherence_check", "event_id": "53d1806976c599c9795ed8ffb08c31131cae20a1cb8429b2ab5a054ab937c629", "finding_codes": [], "passed": true, "ts": "2026-12-21T17:33:30.889649Z", "warnings": 0}
+{"event": "e2e_verification", "event_id": "77a95897854cd132d31b564698df4c58aea6bab6e4eb933ac75617de55e6e932", "result_count": 0, "status": "skipped", "ts": "2026-12-21T17:33:30.890344Z"}
