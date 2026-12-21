@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:30:03.897538Z",
+  "last_updated": "2026-12-21T21:30:05.630971Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 4514,
@@ -45,7 +45,268 @@
     "inventory_files": 0
   },
   "task_id": "taskforge-25-step-acceptance-001",
-  "steps": [],
+  "steps": [
+    {
+      "id": 1,
+      "title": "Create pyproject.toml with project metadata, pytest pythonpath=src, and taskforge console script entry point",
+      "target_file": "pyproject.toml",
+      "verify": "python -c \"import tomllib;d=tomllib.load(open('pyproject.toml','rb'));assert 'project' in d and 'scripts' in d['project']\"",
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 2,
+      "title": "Create package init src/taskforge/__init__.py exposing __version__",
+      "target_file": "src/taskforge/__init__.py",
+      "verify": "python -c \"import sys;sys.path.insert(0,'src');import taskforge;assert taskforge.__version__\"",
+      "depends_on": [
+        1
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 3,
+      "title": "Create src/taskforge/models.py with Priority and Status enums plus Task dataclass (default priority Medium, default status Pending) with validation and to_dict/from_dict",
+      "target_file": "src/taskforge/models.py",
+      "verify": "python -c \"import sys;sys.path.insert(0,'src');from taskforge.models import Task,Priority,Status;t=Task(title='x');assert t.priority is Priority.MEDIUM and t.status is Status.PENDING and Task.from_dict(t.to_dict()).title=='x'\"",
+      "depends_on": [
+        2
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 4,
+      "title": "Create src/taskforge/storage.py with load_tasks and save_tasks performing atomic JSON persistence",
+      "target_file": "src/taskforge/storage.py",
+      "verify": "python -c \"import sys;sys.path.insert(0,'src');from taskforge.storage import load_tasks,save_tasks;assert callable(load_tasks) and callable(save_tasks)\"",
+      "depends_on": [
+        3
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 5,
+      "title": "Create src/taskforge/repository.py with TaskRepository(path) providing create, get, list, update and delete over JSON storage",
+      "target_file": "src/taskforge/repository.py",
+      "verify": "python -c \"import sys,tempfile,pathlib;sys.path.insert(0,'src');from taskforge.repository import TaskRepository;d=tempfile.mkdtemp();r=TaskRepository(pathlib.Path(d)/'tasks.json');t=r.create(title='a');assert r.get(t.id).title=='a' and len(r.list())==1;r.delete(t.id);assert r.list()==[]\"",
+      "depends_on": [
+        4
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 6,
+      "title": "Create src/taskforge/search.py with filter_tasks supporting text query, priority and status filters",
+      "target_file": "src/taskforge/search.py",
+      "verify": "python -c \"import sys;sys.path.insert(0,'src');from taskforge.search import filter_tasks;from taskforge.models import Task,Priority,Status;ts=[Task(title='alpha',priority=Priority.HIGH),Task(title='beta',status=Status.COMPLETED)];assert len(filter_tasks(ts,query='alp'))==1 and len(filter_tasks(ts,priority=Priority.HIGH))==1 and len(filter_tasks(ts,status=Status.COMPLETED))==1\"",
+      "depends_on": [
+        3
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 7,
+      "title": "Create src/taskforge/backup.py with create_backup and restore_backup for JSON data files",
+      "target_file": "src/taskforge/backup.py",
+      "verify": "python -c \"import sys,tempfile,pathlib;sys.path.insert(0,'src');from taskforge.backup import create_backup,restore_backup;d=pathlib.Path(tempfile.mkdtemp());src=d/'tasks.json';src.write_text('[]');b=create_backup(src,d/'backups');src.write_text('[1]');restore_backup(b,src);assert src.read_text()=='[]'\"",
+      "depends_on": [
+        4
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 8,
+      "title": "Create src/taskforge/io_transfer.py with export_tasks and import_tasks supporting JSON and CSV formats",
+      "target_file": "src/taskforge/io_transfer.py",
+      "verify": "python -c \"import sys,tempfile,pathlib;sys.path.insert(0,'src');from taskforge.io_transfer import export_tasks,import_tasks;from taskforge.models import Task;d=pathlib.Path(tempfile.mkdtemp());p=d/'out.json';export_tasks([Task(title='a')],p,'json');assert len(import_tasks(p))==1\"",
+      "depends_on": [
+        3
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 9,
+      "title": "Create src/taskforge/cli.py with argparse subcommands add, list, show, update, delete, search, backup, restore, export, import",
+      "target_file": "src/taskforge/cli.py",
+      "verify": "python -c \"import sys;sys.path.insert(0,'src');import taskforge.cli;assert callable(taskforge.cli.main)\"",
+      "depends_on": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 10,
+      "title": "Create src/taskforge/__main__.py delegating to cli.main so python -m taskforge works",
+      "target_file": "src/taskforge/__main__.py",
+      "verify": "python -m py_compile src/taskforge/__main__.py",
+      "depends_on": [
+        9
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 11,
+      "title": "Create tests/conftest.py with fixtures for temporary data directory and populated repository",
+      "target_file": "tests/conftest.py",
+      "verify": "python -m py_compile tests/conftest.py",
+      "depends_on": [
+        5
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 12,
+      "title": "Create tests/test_models.py unit tests for Task validation, enums and serialization round-trip",
+      "target_file": "tests/test_models.py",
+      "verify": "python -m pytest tests/test_models.py -q",
+      "depends_on": [
+        3,
+        11
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 13,
+      "title": "Create tests/test_storage.py unit tests for JSON load/save and atomic write behavior",
+      "target_file": "tests/test_storage.py",
+      "verify": "python -m pytest tests/test_storage.py -q",
+      "depends_on": [
+        4,
+        11
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 14,
+      "title": "Create tests/test_repository.py unit tests for create, get, list, update and delete",
+      "target_file": "tests/test_repository.py",
+      "verify": "python -m pytest tests/test_repository.py -q",
+      "depends_on": [
+        5,
+        11
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 15,
+      "title": "Create tests/test_search.py unit tests for query, priority and status filtering",
+      "target_file": "tests/test_search.py",
+      "verify": "python -m pytest tests/test_search.py -q",
+      "depends_on": [
+        6,
+        11
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 16,
+      "title": "Create tests/test_backup.py unit tests for backup creation and recovery round-trip",
+      "target_file": "tests/test_backup.py",
+      "verify": "python -m pytest tests/test_backup.py -q",
+      "depends_on": [
+        7,
+        11
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 17,
+      "title": "Create tests/test_io_transfer.py unit tests for JSON and CSV export and import",
+      "target_file": "tests/test_io_transfer.py",
+      "verify": "python -m pytest tests/test_io_transfer.py -q",
+      "depends_on": [
+        8,
+        11
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 18,
+      "title": "Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess for add, list, update, delete, search, backup, restore, export and import",
+      "target_file": "tests/test_cli.py",
+      "verify": "python -m pytest tests/test_cli.py -q",
+      "depends_on": [
+        9,
+        10,
+        11
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 19,
+      "title": "Create tests/test_end_to_end.py end-to-end workflow test covering create, update, search, backup, restore, export and import",
+      "target_file": "tests/test_end_to_end.py",
+      "verify": "python -m pytest tests/test_end_to_end.py -q",
+      "depends_on": [
+        18
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 20,
+      "title": "Create README.md documenting installation, CLI usage, data format, backup, import/export and testing",
+      "target_file": "README.md",
+      "verify": "python -c \"import pathlib;t=pathlib.Path('README.md').read_text();assert len(t)>300 and 'taskforge' in t.lower()\"",
+      "depends_on": [
+        19
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 21,
+      "title": "Create .agent/verification.json manifest listing end-to-end verification checks including full pytest run",
+      "target_file": ".agent/verification.json",
+      "verify": "python -c \"import json;d=json.load(open('.agent/verification.json'));assert isinstance(d.get('checks'),list) and len(d['checks'])>0\"",
+      "depends_on": [
+        20
+      ],
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    }
+  ],
   "verification": {},
   "history": [
     {

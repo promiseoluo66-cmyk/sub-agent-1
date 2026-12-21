@@ -1,5 +1,132 @@
 {
   "schema_version": 1,
   "task_id": "taskforge-25-step-acceptance-001",
-  "steps": []
+  "steps": [
+    {
+      "id": 1,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 2,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 3,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 4,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 5,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 6,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 7,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 8,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 9,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 10,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 11,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 12,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 13,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 14,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 15,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 16,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 17,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 18,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 19,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 20,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 21,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    }
+  ]
 }
