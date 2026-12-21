@@ -314,20 +314,58 @@ def build_step_context(state, step, root="."):
         ),
     }
     encoded = json.dumps(payload, ensure_ascii=False)
-    # Hard character ceiling is enforced before token estimation.
+    # Keep the target's complete current contents in its dedicated field rather
+    # than duplicating the same bytes in relevant_files.
+    target_content = next(
+        (item["content"] for item in files if item["path"] == step.get("target_file")),
+        None,
+    )
+    payload["relevant_files"] = [
+        item for item in files if item["path"] != step.get("target_file")
+    ]
+    payload["existing_target_content"] = target_content
+
+    # Enforce the token budget, not just a character budget. The estimator is
+    # deliberately rerun after each deterministic reduction so a large source
+    # file or multilingual text cannot bypass the configured model-context cap.
+    def encode_payload():
+        return json.dumps(payload, ensure_ascii=False)
+
+    encoded = encode_payload()
     if len(encoded) > limits["max_context_chars"]:
         payload["recent_relevant_history"] = []
-        payload["relevant_files"] = [
-            item for item in files if item["path"] == step.get("target_file")
-        ]
         payload["project_summary"] = summary[-min(2000, limits["max_summary_chars"]):]
-        encoded = json.dumps(payload, ensure_ascii=False)
-    if len(encoded) > limits["max_context_chars"]:
-        raise ValueError("minimum Builder context exceeds max_context_chars")
+        encoded = encode_payload()
+
     estimated = estimate_message_tokens([{"role": "user", "content": encoded}]) + 800
     if estimated > limits["max_context_tokens"]:
+        payload["recent_relevant_history"] = []
+        encoded = encode_payload()
+        estimated = estimate_message_tokens([{"role": "user", "content": encoded}]) + 800
+
+    # Remove lowest-ranked supporting files first, never the current target.
+    target_path = step.get("target_file")
+    while estimated > limits["max_context_tokens"]:
+        removable = list(range(len(payload["relevant_files"])))
+        if not removable:
+            break
+        payload["relevant_files"].pop(removable[-1])
+        encoded = encode_payload()
+        estimated = estimate_message_tokens([{"role": "user", "content": encoded}]) + 800
+
+    # Reduce summary only after irrelevant supporting files have been removed.
+    summary_text = payload.get("project_summary", "")
+    while estimated > limits["max_context_tokens"] and len(summary_text) > 500:
+        summary_text = summary_text[len(summary_text) // 4:]
+        payload["project_summary"] = summary_text
+        encoded = encode_payload()
+        estimated = estimate_message_tokens([{"role": "user", "content": encoded}]) + 800
+
+    if len(encoded) > limits["max_context_chars"]:
+        raise ValueError("minimum Builder context exceeds max_context_chars")
+    if estimated > limits["max_context_tokens"]:
         raise ValueError(
-            f"Builder context requires approximately {estimated} tokens; "
+            f"minimum Builder context requires approximately {estimated} tokens; "
             f"limit is {limits['max_context_tokens']}"
         )
     state["context_summary"] = summary

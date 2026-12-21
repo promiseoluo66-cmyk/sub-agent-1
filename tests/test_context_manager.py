@@ -135,6 +135,31 @@ class ContextManagementTests(unittest.TestCase):
         self.assertIn("relevant_files", payload)
         self.assertEqual(state["context_metrics"]["last_step_id"], 2)
 
+    def test_builder_context_trims_low_priority_files_to_fit_token_budget(self):
+        (self.root / "src" / "models.py").write_text(
+            ("class Contract:\n    value = 'stable_model_contract'\n" * 180),
+            encoding="utf-8",
+        )
+        state = self.base_state(context_limits={
+            "max_context_tokens": 1800, "max_context_chars": 48000,
+            "max_file_chars": 12000, "max_total_file_chars": 24000,
+            "max_history_events": 8, "max_summary_chars": 6000,
+            "max_inventory_files": 250,
+        })
+        step = state["steps"][1]
+        step["context_files"] = ["src/models.py"]
+        payload = json.loads(build_step_context(state, step, self.root))
+        self.assertLessEqual(
+            state["context_metrics"]["estimated_context_tokens"], 1800
+        )
+        self.assertEqual(
+            payload["existing_target_content"],
+            (self.root / "src" / "service.py").read_text(encoding="utf-8"),
+        )
+        self.assertNotIn(
+            "src/service.py", {item["path"] for item in payload["relevant_files"]}
+        )
+
     def test_context_budget_rejects_too_small_limit(self):
         state = self.base_state(context_limits={
             "max_context_tokens": 10, "max_context_chars": 100,
