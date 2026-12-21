@@ -2,8 +2,10 @@ import unittest
 
 from planner_resilience import (
     PLANNER_MAX_OUTPUT_TOKENS,
+    PLANNER_RETRY_MAX_OUTPUT_TOKENS,
     PLANNER_REASONING_EFFORT,
     planner_error_is_retryable,
+    planner_output_token_limit,
     planner_response_is_empty,
 )
 
@@ -19,8 +21,9 @@ class _ProviderError(Exception):
 
 
 class PlannerResilienceTests(unittest.TestCase):
-    def test_planner_uses_more_output_headroom_and_low_reasoning(self):
+    def test_planner_uses_bounded_output_headroom_and_low_reasoning(self):
         self.assertEqual(PLANNER_MAX_OUTPUT_TOKENS, 8192)
+        self.assertEqual(PLANNER_RETRY_MAX_OUTPUT_TOKENS, 12288)
         self.assertEqual(PLANNER_REASONING_EFFORT, "low")
 
     def test_empty_or_missing_content_is_detected(self):
@@ -31,6 +34,25 @@ class PlannerResilienceTests(unittest.TestCase):
 
     def test_empty_completion_is_retryable_even_when_http_200(self):
         self.assertTrue(planner_error_is_retryable(ValueError("empty"), empty_completion=True))
+
+    def test_unterminated_or_invalid_json_is_retryable(self):
+        malformed = ValueError("incomplete JSON: Unterminated string")
+        self.assertTrue(
+            planner_error_is_retryable(malformed, invalid_json_response=True)
+        )
+
+    def test_length_finish_reason_is_retryable(self):
+        self.assertTrue(
+            planner_error_is_retryable(
+                ValueError("invalid response"), finish_reason="length"
+            )
+        )
+
+    def test_retry_output_increases_only_after_explicit_length_stop(self):
+        self.assertEqual(planner_output_token_limit(1), 8192)
+        self.assertEqual(planner_output_token_limit(2, "stop"), 8192)
+        self.assertEqual(planner_output_token_limit(2, "length"), 12288)
+        self.assertEqual(planner_output_token_limit(3, "length"), 8192)
 
     def test_non_transient_validation_error_is_not_retryable(self):
         self.assertFalse(planner_error_is_retryable(ValueError("invalid plan")))

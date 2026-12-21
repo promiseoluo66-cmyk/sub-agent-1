@@ -16,9 +16,9 @@ from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
 from planner_resilience import (
-    PLANNER_MAX_OUTPUT_TOKENS,
     PLANNER_REASONING_EFFORT,
     planner_error_is_retryable,
+    planner_output_token_limit,
     planner_response_is_empty,
 )
 from runtime_budget import configure_deadline, remaining_timeout, remaining_seconds, RuntimeBudgetExpired
@@ -368,6 +368,7 @@ def planner(state, max_attempts=2, root=None):
         )
     validation_feedback = None
     last_error = "unknown Planner error"
+    previous_finish_reason = None
 
     for attempt in range(1, max_attempts + 1):
         raw = None
@@ -375,6 +376,11 @@ def planner(state, max_attempts=2, root=None):
         content_type = "unknown"
         response_body = ""
         empty_completion = False
+        invalid_json_response = False
+        finish_reason = None
+        prompt_tokens = None
+        completion_tokens = None
+        out = None
         try:
             messages = [
                 {"role": "system", "content": PLANNER_SYSTEM},
@@ -383,8 +389,11 @@ def planner(state, max_attempts=2, root=None):
                     prompt + "\n\nIMPORTANT: Your previous plan was rejected by deterministic validation. Correct this exact error and return a complete corrected JSON plan. Do not repeat the invalid target or add infrastructure/state steps. Validation error: " + validation_feedback
                 )},
             ]
+            requested_output_tokens = planner_output_token_limit(
+                attempt, previous_finish_reason
+            )
             output_limit, reservation = prepare_llm_call(
-                state, messages, PLANNER_MAX_OUTPUT_TOKENS
+                state, messages, requested_output_tokens
             )
             save_state(state)
             raw = client.chat.completions.with_raw_response.create(
@@ -400,20 +409,24 @@ def planner(state, max_attempts=2, root=None):
             response_body = raw.text or ""
             response = raw.parse()
 
-            usage = response.usage
-            settle_llm_call(state, reservation, usage)
-            save_state(state)
-
             if not response.choices:
                 raise ValueError("Planner API response contained no choices")
-            out = response.choices[0].message.content
+            choice = response.choices[0]
+            finish_reason = getattr(choice, "finish_reason", None)
+            usage = response.usage
+            prompt_tokens = getattr(usage, "prompt_tokens", None)
+            completion_tokens = getattr(usage, "completion_tokens", None)
+            settle_llm_call(state, reservation, usage)
+            save_state(state)
+            out = choice.message.content
             if planner_response_is_empty(out):
                 empty_completion = True
                 raise ValueError("Planner returned empty message content")
 
             try:
                 data = json.loads(extract_json(out))
-            except (json.JSONDecodeError, TypeError) as exc:
+            except (ValueError, TypeError) as exc:
+                invalid_json_response = True
                 raise ValueError(f"Planner returned invalid JSON: {exc}") from exc
 
             steps = validate_plan(data.get("steps") if isinstance(data, dict) else None, root)
@@ -428,6 +441,8 @@ def planner(state, max_attempts=2, root=None):
             raise
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
+            if finish_reason is not None:
+                previous_finish_reason = finish_reason
             # Feed deterministic schema/path rejections into the next attempt.
             # Repeating the same prompt caused identical reserved-path failures.
             if (
@@ -448,16 +463,31 @@ def planner(state, max_attempts=2, root=None):
                 response_body = getattr(exc, "body", "") or ""
 
             excerpt = safe_response_excerpt(response_body)
-            emit_event("planner_attempt_failed", state.get("task_id"), attempt=attempt, http_status=status, error=safe_response_excerpt(last_error, 500), retryable=planner_error_is_retryable(exc, empty_completion=empty_completion))
+            retryable = planner_error_is_retryable(
+                exc,
+                empty_completion=empty_completion,
+                invalid_json_response=invalid_json_response,
+                finish_reason=finish_reason,
+            )
+            emit_event(
+                "planner_attempt_failed", state.get("task_id"),
+                attempt=attempt, http_status=status,
+                error=safe_response_excerpt(last_error, 500),
+                retryable=retryable, finish_reason=finish_reason or "unknown",
+                prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
+                response_chars=len(out) if isinstance(out, str) else 0,
+                invalid_json_response=invalid_json_response,
+            )
             print(
                 f"[planner] attempt={attempt}/{max_attempts} failed "
                 f"http_status={status if status is not None else 'unavailable'} "
-                f"content_type={content_type} error={safe_response_excerpt(last_error, 300)} "
+                f"content_type={content_type} finish_reason={finish_reason or 'unknown'} "
+                f"prompt_tokens={prompt_tokens} completion_tokens={completion_tokens} "
+                f"error={safe_response_excerpt(last_error, 300)} "
                 f"response_body={excerpt!r}"
             )
 
             headers = getattr(error_response, "headers", {}) if error_response is not None else {}
-            retryable = planner_error_is_retryable(exc, empty_completion=empty_completion)
             if attempt >= max_attempts or not retryable:
                 break
             delay = retry_delay_seconds(headers, attempt)
