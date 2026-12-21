@@ -16,6 +16,7 @@ from verification_harness import run_verification
 from dependency_provisioning import (
     DependencyProvisionError, provision_declared, verification_environment,
     classify_missing_dependency, install_allowlisted, builder_dependency_feedback,
+    retry_with_builder_correction,
 )
 from observability import emit_event, write_task_artifacts
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
@@ -357,26 +358,36 @@ def verify_with_dependency_recovery(state, step, root, deadline=None):
             rc, output = run_cmd(step["verify"], cwd=root, env=env)
             continue
         if not missing["allowlisted"] and builder_corrections == 0:
-            feedback = builder_dependency_feedback(language, name)
-            step["last_error"] = feedback
             emit_event(
                 "undeclared_dependency_rejected", state.get("task_id"),
                 language=language, dependency=name, installed=False,
             )
             print(f"[dependencies] rejected unknown dependency {name}; not installed; requesting Builder correction")
-            builder(state, step, root=root)
+
+            def apply_builder_correction(feedback):
+                step["last_error"] = feedback
+                builder(state, step, root=root)
+                PROJECT_WORKSPACE.publish(deadline=deadline)
+
+            def reprovision_after_correction():
+                corrected = provision_declared(
+                    root, timeout=min(600, max(30, int(remaining_timeout(600))))
+                )
+                emit_event(
+                    "project_dependencies_reprovisioned_after_builder_correction",
+                    state.get("task_id"), installed=corrected.get("installed"),
+                    status=corrected.get("status"),
+                )
+
+            def reverify_after_correction():
+                corrected_env = verification_environment(root)
+                return run_cmd(step["verify"], cwd=root, env=corrected_env)
+
+            rc, output = retry_with_builder_correction(
+                language, name, apply_builder_correction,
+                reprovision_after_correction, reverify_after_correction,
+            )
             builder_corrections += 1
-            PROJECT_WORKSPACE.publish(deadline=deadline)
-            corrected_provision = provision_declared(
-                root, timeout=min(600, max(30, int(remaining_timeout(600))))
-            )
-            emit_event(
-                "project_dependencies_reprovisioned_after_builder_correction",
-                state.get("task_id"), installed=corrected_provision.get("installed"),
-                status=corrected_provision.get("status"),
-            )
-            env = verification_environment(root)
-            rc, output = run_cmd(step["verify"], cwd=root, env=env)
             continue
         if not missing["allowlisted"]:
             output = f"undeclared_dependency: {name}. Package was not installed. " + output
