@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +15,7 @@ class DependencyProvisioningTests(unittest.TestCase):
         self.root = Path(self.temp.name)
 
     def tearDown(self):
+        shutil.rmtree(deps._venv_path(self.root), ignore_errors=True)
         self.temp.cleanup()
 
     def test_declared_pyproject_test_extra_is_installed_before_verification(self):
@@ -59,6 +61,7 @@ class DependencyProvisioningTests(unittest.TestCase):
         self.assertIn("remove or replace", feedback)
 
     def test_install_and_verification_environments_exclude_ci_credentials(self):
+        previous = {key: os.environ.get(key) for key in ("GH_PAT", "LLM_API_KEY")}
         os.environ["GH_PAT"] = "must-not-leak"
         os.environ["LLM_API_KEY"] = "must-not-leak"
         try:
@@ -66,8 +69,11 @@ class DependencyProvisioningTests(unittest.TestCase):
             self.assertNotIn("GH_PAT", env)
             self.assertNotIn("LLM_API_KEY", env)
         finally:
-            os.environ.pop("GH_PAT", None)
-            os.environ.pop("LLM_API_KEY", None)
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
 
     def test_worker_invokes_builder_correction_and_reverification(self):
         source = Path("worker_loop.py").read_text(encoding="utf-8")
