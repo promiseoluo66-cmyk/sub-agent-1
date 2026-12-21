@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "task_id": "3800a29b-499c-484b-93d4-a41e12448c79",
+  "steps": [
+    {
+      "id": 1,
+      "attempts": 1,
+      "done": true,
+      "last_error": null
+    },
+    {
+      "id": 2,
+      "attempts": 2,
+      "done": false,
+      "last_error": "Traceback (most recent call last):\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/final_e2e_acceptance/cli.py\", line 23, in <module>\n    from task_store import TaskStore, TaskStoreError, Task\nImportError: cannot import name 'Task' from 'task_store' (/home/runner/work/sub-agent-1/sub-agent-1/final_e2e_acceptance/task_store.py)\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/home/runner/work/sub-agent-1/sub-agent-1/final_e2e_acceptance/cli.py\", line 59, in <module>\n    from .task_store import TaskStore, TaskStoreError, Task\nImportError: attempted relative import with no known parent package\n"
+    },
+    {
+      "id": 3,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 4,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    },
+    {
+      "id": 5,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    }
+  ]
+}
