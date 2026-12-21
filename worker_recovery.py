@@ -17,8 +17,20 @@ def reconcile_blocked_state(state, verify_command, file_exists=None, root="."):
     if not isinstance(state, dict) or state.get("status") != "blocked":
         raise ValueError("only a blocked task can be reconciled")
     steps = state.get("steps")
-    if not isinstance(steps, list) or not steps:
-        raise ValueError("blocked task has no persisted implementation steps")
+    if not isinstance(steps, list):
+        raise ValueError("blocked task steps must be a list")
+    if not steps:
+        # A Planner can fail before producing the first plan. Such a checkpoint
+        # has nothing to re-verify; make the same task resumable so the Planner
+        # can run again without resetting its budget or identity.
+        state["status"] = "in_progress"
+        state["blocked_reason"] = None
+        state.setdefault("history", []).append({
+            "event": "blocked_task_reconciled",
+            "verified_steps": [],
+            "reason": "no_plan_to_reconcile",
+        })
+        return []
 
     dependency_graph(steps)  # Reject malformed graphs before changing persisted task state.
     exists = file_exists or (lambda value: Path(value).is_file())
