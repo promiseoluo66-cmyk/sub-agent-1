@@ -140,11 +140,11 @@
     },
     {
       "id": 9,
-      "attempts": 1,
+      "attempts": 2,
       "done": false,
       "last_error": "Builder failed after 1 attempt(s): ValueError: Builder returned empty content (finish_reason=length)",
-      "status": "retrying",
-      "attempt_started_at": "2026-12-21T22:06:13.911291Z",
+      "status": "running",
+      "attempt_started_at": "2026-12-21T22:07:08.992837Z",
       "started_at": "2026-12-21T22:06:13.911291Z",
       "duration_seconds": 53.748,
       "attempt_completed_at": "2026-12-21T22:07:07.658975Z"
