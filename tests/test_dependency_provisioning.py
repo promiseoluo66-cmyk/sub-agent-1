@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,7 +26,16 @@ class DependencyProvisioningTests(unittest.TestCase):
             '[project.optional-dependencies]\ntest = ["pytest"]\n',
             encoding="utf-8",
         )
-        with patch.object(deps, "_run") as run:
+        def fake_install(argv, root, timeout=600):
+            site = subprocess.check_output(
+                [argv[0], "-c", "import site; print(site.getsitepackages()[0])"],
+                text=True,
+            ).strip()
+            package = Path(site) / "pytest"
+            package.mkdir(exist_ok=True)
+            (package / "__init__.py").write_text("__version__ = 'test-stub'\\n", encoding="utf-8")
+
+        with patch.object(deps, "_run", side_effect=fake_install) as run:
             report = deps.provision_declared(self.root)
         self.assertEqual(report["status"], "installed")
         command = run.call_args.args[0]
@@ -33,14 +43,36 @@ class DependencyProvisioningTests(unittest.TestCase):
         self.assertIn(".[test]", command)
         self.assertTrue(Path(report["python"]).is_file())
         self.assertTrue(Path(report["python_bin"]).is_dir())
+        verification = subprocess.run(
+            [report["python"], "-c", "import pytest; print('pytest-ready')"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(verification.returncode, 0, verification.stderr)
+        self.assertIn("pytest-ready", verification.stdout)
 
     def test_allowlisted_missing_import_is_pinned_and_auto_installed(self):
-        with patch.object(deps, "_run") as run:
+        def fake_install(argv, root, timeout=300):
+            site = subprocess.check_output(
+                [argv[0], "-c", "import site; print(site.getsitepackages()[0])"],
+                text=True,
+            ).strip()
+            package = Path(site) / "requests"
+            package.mkdir(exist_ok=True)
+            (package / "__init__.py").write_text("__version__ = 'test-stub'\\n", encoding="utf-8")
+
+        with patch.object(deps, "_run", side_effect=fake_install) as run:
             record = deps.install_allowlisted("python", "requests", self.root)
         self.assertEqual(record["package"], "requests==2.32.3")
         self.assertFalse(record["declared_by_builder"])
         self.assertEqual(run.call_count, 1)
         self.assertIn("requests==2.32.3", run.call_args.args[0])
+        verification = subprocess.run(
+            [str(deps._venv_path(self.root) / "bin" / "python"),
+             "-c", "import requests; print('requests-ready')"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(verification.returncode, 0, verification.stderr)
+        self.assertIn("requests-ready", verification.stdout)
 
     def test_unknown_package_is_never_installed(self):
         output = "ModuleNotFoundError: No module named 'evil_package_xyz'"
@@ -74,6 +106,29 @@ class DependencyProvisioningTests(unittest.TestCase):
                     os.environ.pop(key, None)
                 else:
                     os.environ[key] = value
+
+    def test_builder_is_retried_then_dependencies_are_reprovisioned_and_verified(self):
+        events = []
+        state = {"fixed": False}
+
+        def builder(feedback):
+            events.append("builder")
+            self.assertIn("evil_package_xyz", feedback)
+            self.assertIn("NOT installed", feedback)
+            state["fixed"] = True
+
+        def provision():
+            events.append("provision")
+
+        def verify():
+            events.append("verify")
+            return (0, "passed") if state["fixed"] else (1, "missing")
+
+        result = deps.retry_with_builder_correction(
+            "python", "evil_package_xyz", builder, provision, verify
+        )
+        self.assertEqual(result, (0, "passed"))
+        self.assertEqual(events, ["builder", "provision", "verify"])
 
     def test_worker_invokes_builder_correction_and_reverification(self):
         source = Path("worker_loop.py").read_text(encoding="utf-8")
