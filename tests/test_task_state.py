@@ -9,6 +9,7 @@ from task_state import (
     SCHEMA_VERSION,
     load_current_state,
     load_partitioned_state,
+    load_task_state,
     save_partitioned_state,
 )
 
