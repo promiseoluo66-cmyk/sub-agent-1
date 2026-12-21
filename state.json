@@ -1,7 +1,7 @@
 {
   "project_id": "taskforge-25-step-acceptance-001",
   "goal": "Build TaskForge, a complete Python command-line task manager.  Requirements:  1. Create, view, update and delete tasks. 2. Support Low, Medium and High priorities. 3. Support Pending, In Progress and Completed statuses. 4. Search and filter tasks. 5. Persist data using JSON. 6. Implement backup and recovery. 7. Implement import and export. 8. Include a complete test suite with unit and CLI tests. 9. Include pyproject.toml and clear README documentation. 10. Include \".agent/verification.json\" for automated end-to-end verification.  Acceptance criteria:  - Complete all 25 planned deliverables. - Preserve project files across worker runs using private Backblaze B2. - Demonstrate interruption recovery without losing completed work. - Demonstrate coherence checking by detecting an intentionally introduced interface defect. - Demonstrate replanning and repair without repeating completed steps. - Pass the end-to-end verification manifest. - Enforce the approved task-wide budget of 1,000,000 tokens and 60 LLM calls. - Produce a final execution report with metrics and diagnostics.  Use Python, a terminal CLI and JSON persistence. Keep the project coherent, tested and documented.",
-  "status": "in_progress",
+  "status": "blocked",
   "max_step_retries": 2,
   "relay_count": 5,
   "max_relays": 20,
@@ -18,8 +18,8 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T23:48:35.283695Z",
-  "blocked_reason": null,
+  "last_updated": "2026-12-21T23:48:44.333870Z",
+  "blocked_reason": "project workspace error: Builder or verification changed files outside planned deliverables: src/taskforge.egg-info/PKG-INFO, src/taskforge.egg-info/SOURCES.txt, src/taskforge.egg-info/dependency_links.txt, src/taskforge.egg-info/entry_points.txt, src/taskforge.egg-info/requires.txt, src/taskforge.egg-info/top_level.txt",
   "token_usage": {
     "input": 192298,
     "output": 153493
@@ -534,11 +534,11 @@
       "attempts": 1,
       "done": false,
       "last_error": "t_payload_raises(tmp_path: Path) -> None:\n        source = tmp_path / \"object.json\"\n        source.write_text('{\"title\": \"not a list\"}', encoding=\"utf-8\")\n    \n>       with pytest.raises(ValueError):\nE       Failed: DID NOT RAISE ValueError\n\ntests/test_io_transfer.py:392: Failed\n=========================== short test summary info ============================\nFAILED tests/test_io_transfer.py::test_export_json_writes_valid_json - AssertionError: assert False\n +  where False = isinstance({'version': 1, 'tasks': [{'id': 't1', 'title': 'Write docs', 'description': 'Document the CLI', 'priority': 'High', .....ity': 'Low', ...}, {'id': 't3', 'title': 'Ship release', 'description': 'Tag and publish', 'priority': 'Medium', ...}]}, list)\nFAILED tests/test_io_transfer.py::test_unknown_suffix_defaults_to_json - AssertionError: assert 2 == 3\n +  where 2 = len({'version': 1, 'tasks': [{'id': 't1', 'title': 'Write docs', 'description': 'Document the CLI', 'priority': 'High', .....ity': 'Low', ...}, {'id': 't3', 'title': 'Ship release', 'description': 'Tag and publish', 'priority': 'Medium', ...}]})\n +  and   3 = len([Task(title='Write docs', description='Document the CLI', priority=<Priority.HIGH: 'High'>, status=<Status.IN_PROGRESS...atus.COMPLETED: 'Completed'>, id='t3', created_at='2026-12-21T23:48:02+00:00', updated_at='2026-12-21T23:48:02+00:00')])\nFAILED tests/test_io_transfer.py::test_import_json_non_list_payload_raises - Failed: DID NOT RAISE ValueError\n3 failed, 37 passed in 0.14s\n",
-      "status": "running",
+      "status": "blocked",
       "attempt_started_at": "2026-12-21T23:48:03.685617Z",
       "started_at": "2026-12-21T22:14:36.174074Z",
       "duration_seconds": 42.366,
-      "attempt_completed_at": "2026-12-21T22:15:19.568699Z"
+      "attempt_completed_at": "2026-12-21T23:48:44.332790Z"
     },
     {
       "id": 20,
