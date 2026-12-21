@@ -10,6 +10,7 @@ from context_manager import (
     build_step_context,
     relevant_history,
     rolling_summary,
+    repository_inventory,
     select_relevant_files,
 )
 
@@ -153,6 +154,17 @@ class ContextManagementTests(unittest.TestCase):
             item["path"] == "README.md" and "Existing public interfaces" in item["content"]
             for item in payload["project_overview_files"]
         ))
+
+    def test_project_hidden_configuration_and_state_directories_are_indexed(self):
+        hidden_workflow = self.root / ".github" / "workflows"
+        hidden_workflow.mkdir(parents=True)
+        (hidden_workflow / "deploy.yml").write_text("name: deploy\n", encoding="utf-8")
+        project_state = self.root / "state"
+        project_state.mkdir()
+        (project_state / "store.py").write_text("class Store: pass\n", encoding="utf-8")
+        inventory = set(repository_inventory(self.root))
+        self.assertIn(".github/workflows/deploy.yml", inventory)
+        self.assertIn("state/store.py", inventory)
 
     def test_path_traversal_and_protected_paths_are_not_selected(self):
         state = self.base_state()

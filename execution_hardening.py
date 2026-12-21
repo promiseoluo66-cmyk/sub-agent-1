@@ -50,7 +50,7 @@ def _safe_environment():
     allowed = {}
     for key, value in os.environ.items():
         upper = key.upper()
-        if upper in {"GH_PAT", "LLM_API_KEY", "GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN"}:
+        if upper in {"GH_PAT", "LLM_API_KEY", "GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN"} or upper.startswith(("R2_", "AWS_", "CLOUDFLARE_")):
             continue
         if any(fragment in upper for fragment in blocked_fragments):
             continue

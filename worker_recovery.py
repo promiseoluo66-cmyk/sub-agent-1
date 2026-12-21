@@ -4,9 +4,10 @@ from pathlib import Path
 
 from worker_safety import validate_relative_target
 from dependency_recovery import dependency_graph, invalidate_downstream
+from r2_workspace import is_reserved_workspace_path
 
 
-def reconcile_blocked_state(state, verify_command, file_exists=None):
+def reconcile_blocked_state(state, verify_command, file_exists=None, root="."):
     """Re-verify existing deliverables and make only verified steps resumable.
 
     verify_command receives a persisted shell verification command and returns
@@ -30,9 +31,9 @@ def reconcile_blocked_state(state, verify_command, file_exists=None):
         if not isinstance(target, str) or not target.strip():
             raise ValueError("persisted step is missing target_file")
         try:
-            normalized_target = validate_relative_target(target, Path.cwd())
-            if normalized_target in {"state.json", "state.json.tmp", "repo_map.md", "done.md"} or normalized_target.startswith(".git/"):
-                raise ValueError("persisted step targets a reserved worker file")
+            normalized_target = validate_relative_target(target, root)
+            if is_reserved_workspace_path(normalized_target):
+                raise ValueError("persisted step targets a reserved or sensitive project file")
         except ValueError as exc:
             raise ValueError("persisted step contains an unsafe target_file") from exc
         command = step.get("verify")

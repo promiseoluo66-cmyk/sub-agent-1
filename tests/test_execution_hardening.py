@@ -59,6 +59,19 @@ class ExecutionHardeningTests(unittest.TestCase):
         finally:
             os.environ.pop("LLM_API_KEY", None)
 
+    def test_r2_credentials_are_not_inherited(self):
+        os.environ["R2_ACCESS_KEY_ID"] = "r2-access-must-not-leak"
+        os.environ["R2_SECRET_ACCESS_KEY"] = "r2-secret-must-not-leak"
+        try:
+            command = sys.executable + " -c 'import os; print(os.getenv(\"R2_ACCESS_KEY_ID\", \"missing\")); print(os.getenv(\"R2_SECRET_ACCESS_KEY\", \"missing\"))'"
+            code, output = run_isolated_command(command, 5)
+            self.assertEqual(code, 0)
+            self.assertEqual(output.strip().splitlines(), ["missing", "missing"])
+            self.assertNotIn("must-not-leak", output)
+        finally:
+            os.environ.pop("R2_ACCESS_KEY_ID", None)
+            os.environ.pop("R2_SECRET_ACCESS_KEY", None)
+
     def test_timeout_terminates_command(self):
         command = sys.executable + ' -c "import time; time.sleep(5)"'
         code, output = run_isolated_command(command, 1)
