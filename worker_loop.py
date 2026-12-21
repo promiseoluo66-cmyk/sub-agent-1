@@ -442,7 +442,7 @@ def planner(state, max_attempts=2, root=None):
                 response_body = getattr(exc, "body", "") or ""
 
             excerpt = safe_response_excerpt(response_body)
-            emit_event("planner_attempt_failed", state.get("task_id"), attempt=attempt, http_status=status, error=safe_response_excerpt(last_error, 500), retryable=retryable_provider_error(exc))
+            emit_event("planner_attempt_failed", state.get("task_id"), attempt=attempt, http_status=status, error=safe_response_excerpt(last_error, 500), retryable=planner_error_is_retryable(exc, empty_completion=empty_completion))
             print(
                 f"[planner] attempt={attempt}/{max_attempts} failed "
                 f"http_status={status if status is not None else 'unavailable'} "
