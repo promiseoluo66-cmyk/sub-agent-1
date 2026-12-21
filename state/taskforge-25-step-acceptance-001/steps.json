@@ -126,7 +126,7 @@
       "attempts": 2,
       "done": false,
       "last_error": "Builder context requires approximately 12442 tokens; limit is 12000",
-      "status": "retrying",
+      "status": "failed",
       "attempt_started_at": "2026-12-21T21:33:17.754623Z",
       "started_at": "2026-12-21T21:33:15.648358Z",
       "duration_seconds": 2.861,

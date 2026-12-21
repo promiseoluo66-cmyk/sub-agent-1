@@ -14,11 +14,11 @@
   "total_steps_executed": 10,
   "token_budget": 1000000,
   "max_llm_calls": 60,
-  "llm_calls_used": 12,
-  "reserved_tokens": 0,
+  "llm_calls_used": 13,
+  "reserved_tokens": 11541,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:33:19.536515Z",
+  "last_updated": "2026-12-21T21:33:20.714625Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 36038,
@@ -37,19 +37,12 @@
   "done_commands": [
     "true"
   ],
-  "context_summary": "PROJECT GOAL: Build TaskForge, a complete Python command-line task manager.  Requirements:  1. Create, view, update and delete tasks. 2. Support Low, Medium and High priorities. 3. Support Pending, In Progress and Completed statuses. 4. Search and filter tasks. 5. Persist data using JSON. 6. Implement backup and recovery. 7. Implement import and export. 8. Include a complete test suite with unit and CLI tests. 9. Include pyproject.toml and clear README documentation. 10. Include \".agent/verification.json\" for automated end-to-end verification.  Acceptance criteria:  - Complete all 25 planned deliverables. - Preserve project files across worker runs using private Backblaze B2. - Demonstrate interruption recovery without losing completed work. - Demonstrate coherence checking by detecting an intentionally introduced interface defect. - Demonstrate replanning and repair without repeating completed steps. - Pass the end-to-end verification manifest. - Enforce the approved task-wide budget of 1,000,000 tokens and 60 LLM calls. - Produce a final execution report with metrics and diagnostics.  Use Python, a terminal CLI and JSON persistence. Keep the project coherent, tested and documented.\n\nPROJECT STATUS: in_progress\n\nCOMPLETED WORK:\n- Step 1: Create pyproject.toml with project metadata, pytest pythonpath=src, and taskforge console script entry point (file: pyproject.toml)\n- Step 2: Create package init src/taskforge/__init__.py exposing __version__ (file: src/taskforge/__init__.py)\n- Step 3: Create src/taskforge/models.py with Priority and Status enums plus Task dataclass (default priority Medium, default status Pending) with validation and to_dict/from_dict (file: src/taskforge/models.py)\n- Step 4: Create src/taskforge/storage.py with load_tasks and save_tasks performing atomic JSON persistence (file: src/taskforge/storage.py)\n- Step 5: Create src/taskforge/repository.py with TaskRepository(path) providing create, get, list, update and delete over JSON storage (file: src/taskforge/repository.py)\n- Step 6: Create src/taskforge/search.py with filter_tasks supporting text query, priority and status filters (file: src/taskforge/search.py)\n\nREMAINING WORK:\n- Step 7: Create src/taskforge/backup.py with create_backup and restore_backup for JSON data files (file: src/taskforge/backup.py)\n- Step 8: Create src/taskforge/io_transfer.py with export_tasks and import_tasks supporting JSON and CSV formats (file: src/taskforge/io_transfer.py)\n- Step 9: Create src/taskforge/cli.py with argparse subcommands add, list, show, update, delete, search, backup, restore, export, import (file: src/taskforge/cli.py)\n- Step 10: Create src/taskforge/__main__.py delegating to cli.main so python -m taskforge works (file: src/taskforge/__main__.py)\n- Step 11: Create tests/conftest.py with fixtures for temporary data directory and populated repository (file: tests/conftest.py)\n- Step 12: Create tests/test_models.py unit tests for Task validation, enums and serialization round-trip (file: tests/test_models.py)\n- Step 13: Create tests/test_storage.py unit tests for JSON load/save and atomic write behavior (file: tests/test_storage.py)\n- Step 14: Create tests/test_repository.py unit tests for create, get, list, update and delete (file: tests/test_repository.py)\n- Step 15: Create tests/test_search.py unit tests for query, priority and status filtering (file: tests/test_search.py)\n- Step 16: Create tests/test_backup.py unit tests for backup creation and recovery round-trip (file: tests/test_backup.py)\n- Step 17: Create tests/test_io_transfer.py unit tests for JSON and CSV export and import (file: tests/test_io_transfer.py)\n- Step 18: Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess for add, list, update, delete, search, backup, restore, export and import (file: tests/test_cli.py)\n- Step 19: Create tests/test_end_to_end.py end-to-end workflow test covering create, update, search, backup, restore, export and import (file: tests/test_end_to_end.py)\n- Step 20: Create README.md documenting installation, CLI usage, data format, backup, import/export and testing (file: README.md)\n- Step 21: Create .agent/verification.json manifest listing end-to-end verification checks including full pytest run (file: .agent/verification.json)\n\nPERSISTED DECISIONS:\n- None recorded",
+  "context_summary": "PROJECT GOAL: Build TaskForge, a complete Python command-line task manager.  Requirements:  1. Create, view, update and delete tasks. 2. Support Low, Medium and High priorities. 3. Support Pending, In Progress and Completed statuses. 4. Search and filter tasks. 5. Persist data using JSON. 6. Implement backup and recovery. 7. Implement import and export. 8. Include a complete test suite with unit and CLI tests. 9. Include pyproject.toml and clear README documentation. 10. Include \".agent/verification.json\" for automated end-to-end verification.  Acceptance criteria:  - Complete all 25 planned deliverables. - Preserve project files across worker runs using private Backblaze B2. - Demonstrate interruption recovery without losing completed work. - Demonstrate coherence checking by detecting an intentionally introduced interface defect. - Demonstrate replanning and repair without repeating completed steps. - Pass the end-to-end verification manifest. - Enforce the approved task-wide budget of 1,000,000 tokens and 60 LLM calls. - Produce a final execution report with metrics and diagnostics.  Use Python, a terminal CLI and JSON persistence. Keep the project coherent, tested and documented.\n\nPROJECT STATUS: in_progress\n\nCOMPLETED WORK:\n- Step 1: Create pyproject.toml with project metadata, pytest pythonpath=src, and taskforge console script entry point (file: pyproject.toml)\n- Step 2: Create package init src/taskforge/__init__.py exposing __version__ (file: src/taskforge/__init__.py)\n- Step 3: Create src/taskforge/models.py with Priority and Status enums plus Task dataclass (default priority Medium, default status Pending) with validation and to_dict/from_dict (file: src/taskforge/models.py)\n- Step 4: Create src/taskforge/storage.py with load_tasks and save_tasks performing atomic JSON persistence (file: src/taskforge/storage.py)\n- Step 5: Create src/taskforge/repository.py with TaskRepository(path) providing create, get, list, update and delete over JSON storage (file: src/taskforge/repository.py)\n- Step 6: Create src/taskforge/search.py with filter_tasks supporting text query, priority and status filters (file: src/taskforge/search.py)\n- Step 7: Create src/taskforge/backup.py with create_backup and restore_backup for JSON data files (file: src/taskforge/backup.py)\n\nREMAINING WORK:\n- Step 8: Create src/taskforge/io_transfer.py with export_tasks and import_tasks supporting JSON and CSV formats (file: src/taskforge/io_transfer.py)\n- Step 9: Create src/taskforge/cli.py with argparse subcommands add, list, show, update, delete, search, backup, restore, export, import (file: src/taskforge/cli.py)\n- Step 10: Create src/taskforge/__main__.py delegating to cli.main so python -m taskforge works (file: src/taskforge/__main__.py)\n- Step 11: Create tests/conftest.py with fixtures for temporary data directory and populated repository (file: tests/conftest.py)\n- Step 12: Create tests/test_models.py unit tests for Task validation, enums and serialization round-trip (file: tests/test_models.py)\n- Step 13: Create tests/test_storage.py unit tests for JSON load/save and atomic write behavior (file: tests/test_storage.py)\n- Step 14: Create tests/test_repository.py unit tests for create, get, list, update and delete (file: tests/test_repository.py)\n- Step 15: Create tests/test_search.py unit tests for query, priority and status filtering (file: tests/test_search.py)\n- Step 16: Create tests/test_backup.py unit tests for backup creation and recovery round-trip (file: tests/test_backup.py)\n- Step 17: Create tests/test_io_transfer.py unit tests for JSON and CSV export and import (file: tests/test_io_transfer.py)\n- Step 18: Create tests/test_cli.py CLI tests invoking python -m taskforge via subprocess for add, list, update, delete, search, backup, restore, export and import (file: tests/test_cli.py)\n- Step 19: Create tests/test_end_to_end.py end-to-end workflow test covering create, update, search, backup, restore, export and import (file: tests/test_end_to_end.py)\n- Step 20: Create README.md documenting installation, CLI usage, data format, backup, import/export and testing (file: README.md)\n- Step 21: Create .agent/verification.json manifest listing end-to-end verification checks including full pytest run (file: .agent/verification.json)\n\nPERSISTED DECISIONS:\n- None recorded",
   "context_metrics": {
-    "last_step_id": 7,
-    "context_chars": 26301,
-    "estimated_context_tokens": 10122,
-    "files_included": [
-      "src/taskforge/storage.py",
-      "src/taskforge/models.py",
-      "src/taskforge/repository.py",
-      "pyproject.toml",
-      "src/taskforge/search.py"
-    ],
-    "history_events_included": 1
+    "phase": "planner",
+    "context_chars": 7466,
+    "estimated_context_tokens": 3395,
+    "inventory_files": 7
   },
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
@@ -222,7 +215,7 @@
       "attempts": 2,
       "done": false,
       "last_error": "Builder context requires approximately 12442 tokens; limit is 12000",
-      "status": "retrying",
+      "status": "failed",
       "attempt_started_at": "2026-12-21T21:33:17.754623Z",
       "started_at": "2026-12-21T21:33:15.648358Z",
       "duration_seconds": 2.861,
@@ -469,5 +462,13 @@
       "attempt": 1,
       "ts": "2026-12-21T21:33:14.570978Z"
     }
-  ]
+  ],
+  "replan_context": {
+    "kind": "repeated_step_failure",
+    "reason": "Builder context requires approximately 12442 tokens; limit is 12000",
+    "failed_step_id": "8",
+    "affected_paths": [
+      "src/taskforge/io_transfer.py"
+    ]
+  }
 }
