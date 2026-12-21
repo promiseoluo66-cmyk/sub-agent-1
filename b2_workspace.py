@@ -187,6 +187,8 @@ class B2Workspace:
         try:
             response = self.client.get_object(Bucket=self.bucket, Key=self.manifest_key)
             _check_deadline(deadline)
+        except RuntimeBudgetExpired:
+            raise
         except Exception as exc:
             if _not_found(exc):
                 return {"schema_version": SCHEMA_VERSION, "project_id": self.project_id, "files": {}}
