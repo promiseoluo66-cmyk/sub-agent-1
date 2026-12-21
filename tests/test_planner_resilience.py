@@ -24,7 +24,7 @@ class PlannerResilienceTests(unittest.TestCase):
         self.assertEqual(PLANNER_REASONING_EFFORT, "low")
 
     def test_empty_or_missing_content_is_detected(self):
-        for content in (None, "", "  ", "\\n\\t"):
+        for content in (None, "", "  ", "\n\t"):
             with self.subTest(content=content):
                 self.assertTrue(planner_response_is_empty(content))
         self.assertFalse(planner_response_is_empty('{"steps": []}'))
