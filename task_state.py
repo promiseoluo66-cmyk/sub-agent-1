@@ -182,6 +182,28 @@ def load_partitioned_state(task_id, root="."):
     return snapshot
 
 
+def load_task_state(task_id, root=".", legacy_path="state.json"):
+    """Load one explicitly selected task without consulting the global active pointer.
+
+    The active pointer is a convenience for single-task workflow events. Recovery
+    events must address their task partition directly so an unrelated task cannot
+    shadow a blocked checkpoint.
+    """
+    directory = _task_directory(task_id, root)
+    if directory.exists():
+        return load_partitioned_state(task_id, root)
+
+    legacy = Path(root) / legacy_path
+    if not legacy.exists():
+        return None
+    with legacy.open("r", encoding="utf-8") as stream:
+        snapshot = json.load(stream)
+    if not isinstance(snapshot, dict) or snapshot.get("task_id") != task_id:
+        return None
+    save_partitioned_state(snapshot, root)
+    return snapshot
+
+
 def load_current_state(root=".", legacy_path="state.json"):
     """Load the active partitioned task, migrating a legacy state.json when necessary."""
     pointer = Path(root) / "state" / "current.json"
