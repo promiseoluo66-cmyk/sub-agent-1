@@ -11,14 +11,14 @@
   "plan_version": 1,
   "replan_count": 0,
   "max_replans": 2,
-  "total_steps_executed": 9,
+  "total_steps_executed": 10,
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 12,
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:33:16.728577Z",
+  "last_updated": "2026-12-21T21:33:17.755333Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 36038,
@@ -219,11 +219,11 @@
       "depends_on": [
         3
       ],
-      "attempts": 1,
+      "attempts": 2,
       "done": false,
       "last_error": "Builder context requires approximately 12397 tokens; limit is 12000",
-      "status": "retrying",
-      "attempt_started_at": "2026-12-21T21:33:15.648358Z",
+      "status": "running",
+      "attempt_started_at": "2026-12-21T21:33:17.754623Z",
       "started_at": "2026-12-21T21:33:15.648358Z",
       "duration_seconds": 1.08,
       "attempt_completed_at": "2026-12-21T21:33:16.728112Z"
