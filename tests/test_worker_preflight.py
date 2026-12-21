@@ -29,12 +29,12 @@ class WorkerPreflightTests(unittest.TestCase):
 
     def test_run_seconds_default_is_valid_and_below_job_timeout(self):
         self.assertEqual(parse_max_run_seconds(), DEFAULT_MAX_RUN_SECONDS)
-        self.assertEqual(DEFAULT_MAX_RUN_SECONDS, 18_000)
+        self.assertEqual(DEFAULT_MAX_RUN_SECONDS, 5_400)
         self.assertLess(DEFAULT_MAX_RUN_SECONDS, MAX_MAX_RUN_SECONDS)
 
     def test_run_seconds_accepts_upper_bound_and_rejects_out_of_range(self):
-        self.assertEqual(parse_max_run_seconds("19800"), MAX_MAX_RUN_SECONDS)
-        for value in ("bad", "59", "19801"):
+        self.assertEqual(parse_max_run_seconds("6600"), MAX_MAX_RUN_SECONDS)
+        for value in ("bad", "59", "6601", "19800"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 parse_max_run_seconds(value)
 
