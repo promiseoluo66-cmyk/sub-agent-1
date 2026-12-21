@@ -11,14 +11,14 @@
   "plan_version": 1,
   "replan_count": 0,
   "max_replans": 2,
-  "total_steps_executed": 3,
+  "total_steps_executed": 4,
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 7,
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:31:29.339335Z",
+  "last_updated": "2026-12-21T21:31:30.770668Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 11057,
@@ -101,11 +101,11 @@
       "depends_on": [
         2
       ],
-      "attempts": 1,
+      "attempts": 2,
       "done": false,
       "last_error": "Builder failed after 1 attempt(s): ValueError: Builder returned empty content (finish_reason=length)",
-      "status": "retrying",
-      "attempt_started_at": "2026-12-21T21:30:26.233994Z",
+      "status": "running",
+      "attempt_started_at": "2026-12-21T21:31:30.769850Z",
       "started_at": "2026-12-21T21:30:26.233994Z",
       "duration_seconds": 63.105,
       "attempt_completed_at": "2026-12-21T21:31:29.338834Z"
