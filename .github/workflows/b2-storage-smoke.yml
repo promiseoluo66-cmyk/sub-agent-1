@@ -1,0 +1,74 @@
+name: B2 storage smoke test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  b2-storage-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install S3 client
+        run: python -m pip install --disable-pip-version-check boto3
+      - name: Verify B2 put, get, and delete
+        env:
+          B2_ACCESS_KEY_ID: ${{ secrets.B2_ACCESS_KEY_ID }}
+          B2_SECRET_ACCESS_KEY: ${{ secrets.B2_SECRET_ACCESS_KEY }}
+          B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
+          B2_BUCKET: mainboss-workspaces
+          B2_REGION: us-east-005
+        run: |
+          python - <<'PY'
+          import os
+          import uuid
+          import boto3
+          from botocore.config import Config
+          from botocore.exceptions import ClientError
+
+          required = ("B2_ACCESS_KEY_ID", "B2_SECRET_ACCESS_KEY")
+          missing = [name for name in required if not os.environ.get(name)]
+          if missing:
+              raise SystemExit("Missing required GitHub Actions secret(s): " + ", ".join(missing))
+
+          client = boto3.client(
+              "s3",
+              endpoint_url=os.environ["B2_ENDPOINT"],
+              aws_access_key_id=os.environ["B2_ACCESS_KEY_ID"],
+              aws_secret_access_key=os.environ["B2_SECRET_ACCESS_KEY"],
+              region_name=os.environ["B2_REGION"],
+              config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+          )
+          bucket = os.environ["B2_BUCKET"]
+          key = "projects/_smoke-tests/" + uuid.uuid4().hex + ".txt"
+          payload = ("B2 storage smoke test " + uuid.uuid4().hex).encode("utf-8")
+          uploaded = False
+          try:
+              client.put_object(Bucket=bucket, Key=key, Body=payload, ContentType="text/plain")
+              uploaded = True
+              print("PASS: object write (PutObject)")
+              response = client.get_object(Bucket=bucket, Key=key)
+              with response["Body"] as body:
+                  actual = body.read()
+              if actual != payload:
+                  raise RuntimeError("Read-back content did not match the uploaded bytes")
+              print("PASS: object read and byte-for-byte verification (GetObject)")
+          finally:
+              if uploaded:
+                  client.delete_object(Bucket=bucket, Key=key)
+                  print("PASS: object delete (DeleteObject)")
+                  try:
+                      client.head_object(Bucket=bucket, Key=key)
+                  except ClientError as error:
+                      status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+                      code = error.response.get("Error", {}).get("Code")
+                      if status == 404 or code in ("404", "NoSuchKey", "NotFound"):
+                          print("PASS: deleted object is no longer accessible")
+                      else:
+                          raise
+                  else:
+                      raise RuntimeError("Object still exists after DeleteObject")
+          PY
