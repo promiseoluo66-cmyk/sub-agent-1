@@ -123,11 +123,11 @@
     },
     {
       "id": "v2-8",
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending",
-      "attempt_started_at": "2026-12-21T21:35:37.148488Z",
+      "status": "running",
+      "attempt_started_at": "2026-12-21T22:05:28.868549Z",
       "started_at": "2026-12-21T21:35:34.174185Z",
       "duration_seconds": 3.076,
       "attempt_completed_at": "2026-12-21T21:35:38.735267Z"
