@@ -1,5 +1,12 @@
 {
   "schema_version": 1,
   "task_id": "planner-smoke-001",
-  "steps": []
+  "steps": [
+    {
+      "id": 1,
+      "title": "Create minimal hello.py that prints hello",
+      "target_file": "hello.py",
+      "verify": "python3 -c \"import subprocess,sys; out=subprocess.check_output([sys.executable,'hello.py']); sys.exit(0 if out==b'hello\\n' else 1)\""
+    }
+  ]
 }

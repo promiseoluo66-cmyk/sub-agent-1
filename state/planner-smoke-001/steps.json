@@ -1,5 +1,12 @@
 {
   "schema_version": 1,
   "task_id": "planner-smoke-001",
-  "steps": []
+  "steps": [
+    {
+      "id": 1,
+      "attempts": 0,
+      "done": false,
+      "last_error": null
+    }
+  ]
 }
