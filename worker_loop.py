@@ -44,7 +44,7 @@ WORKSPACE_ROOT = Path.cwd()
 PROJECT_WORKSPACE = None
 
 
-def initialize_workspace(state):
+def initialize_workspace(state, deadline=None):
     """Restore the project snapshot from B2 before planning, building, or recovery."""
     global WORKSPACE_ROOT, PROJECT_WORKSPACE
     persisted_project_id = state.get("project_id")
@@ -64,13 +64,13 @@ def initialize_workspace(state):
     runner_temp = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir()))
     workspace_path = runner_temp / "agent-project-workspaces" / f"{project_id}-{state['task_id']}"
     workspace = B2Workspace.from_env(project_id, workspace_path)
-    restored_files = workspace.restore()
+    restored_files = workspace.restore(deadline=deadline)
     migrated_files = 0
     if legacy_task_state:
         if restored_files == 0:
             migrated_files = migrate_legacy_checkout(workspace, state, Path.cwd())
             if migrated_files:
-                workspace.publish()
+                workspace.publish(deadline=deadline)
                 emit_event("legacy_project_files_migrated", state.get("task_id"), project_id=project_id, files_migrated=migrated_files)
         state["legacy_workspace_migration_pending"] = False
     WORKSPACE_ROOT = workspace_path.resolve()
@@ -623,6 +623,15 @@ def emit_report(state):
     set_multiline_output("report_payload", json.dumps(payload))
 
 
+def checkpoint_for_continuation(state, reason, event_name):
+    state["status"] = "in_progress"
+    state["blocked_reason"] = None
+    state.setdefault("history", []).append({"event": event_name, "reason": str(reason)[:500], "ts": now()})
+    save_state(state)
+    set_output("continue_payload", json.dumps({"task_id": state["task_id"], "project_id": state.get("project_id"), "ref": "main"}))
+    set_output("action", "continue")
+
+
 def main():
     max_run_seconds = parse_max_run_seconds(os.environ.get("MAX_RUN_SECONDS"))
     configure_deadline(max_run_seconds, reserve_seconds=300)
@@ -695,7 +704,10 @@ def main():
         if state.get("status") != "blocked":
             raise RuntimeError("resume_blocked is only allowed for a blocked task")
         try:
-            initialize_workspace(state)
+            initialize_workspace(state, deadline=run_deadline)
+        except RuntimeBudgetExpired as exc:
+            checkpoint_for_continuation(state, exc, "workspace_restore_runtime_checkpoint")
+            return
         except WorkspaceError as exc:
             state["status"] = "blocked"
             state["workspace_backend"] = "unavailable"
@@ -718,7 +730,10 @@ def main():
         )
 
     try:
-        initialize_workspace(state)
+        initialize_workspace(state, deadline=run_deadline)
+    except RuntimeBudgetExpired as exc:
+        checkpoint_for_continuation(state, exc, "workspace_restore_runtime_checkpoint")
+        return
     except WorkspaceError as exc:
         state["status"] = "blocked"
         state["workspace_backend"] = "unavailable"
@@ -818,7 +833,7 @@ def main():
                     before_snapshot=workspace_before,
                     root=WORKSPACE_ROOT,
                 )
-                workspace_metrics = PROJECT_WORKSPACE.publish()
+                workspace_metrics = PROJECT_WORKSPACE.publish(deadline=run_deadline)
                 emit_event("project_workspace_published", state.get("task_id"), project_id=state.get("project_id"), files=workspace_metrics["files"], bytes=workspace_metrics["bytes"], cleanup_failures=workspace_metrics["cleanup_failures"])
                 published_snapshot = PROJECT_WORKSPACE.local_snapshot()
                 rc, out = run_cmd(step["verify"], cwd=WORKSPACE_ROOT)
@@ -828,7 +843,7 @@ def main():
                     root=WORKSPACE_ROOT,
                 )
                 if verification_changes:
-                    verification_metrics = PROJECT_WORKSPACE.publish()
+                    verification_metrics = PROJECT_WORKSPACE.publish(deadline=run_deadline)
                     emit_event("project_workspace_updated_after_verification", state.get("task_id"), project_id=state.get("project_id"), files=verification_metrics["files"], bytes=verification_metrics["bytes"])
                 elapsed = max(0.0, (parse_time(now()) - parse_time(step["attempt_started_at"])).total_seconds())
                 step["duration_seconds"] = round(float(step.get("duration_seconds", 0) or 0) + elapsed, 3)
