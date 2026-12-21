@@ -6,7 +6,7 @@ from worker_recovery import reconcile_blocked_state
 from worker_safety import atomic_write_json, atomic_write_text, validate_relative_target
 from execution_hardening import retry_delay_seconds, retryable_provider_error, run_isolated_command
 from worker_reporting import build_report_payload
-from task_state import load_current_state, save_partitioned_state
+from task_state import load_current_state, load_task_state, save_partitioned_state
 from task_budgets import BudgetExceeded, prepare_llm_call, settle_llm_call
 from context_manager import build_planner_context, build_step_context
 from coherence_checker import check_coherence
@@ -158,6 +158,10 @@ def set_multiline_output(key, value):
 
 
 def load_state():
+    if EVENT == "resume_blocked":
+        if not TASK_ID:
+            return None
+        return load_task_state(TASK_ID, ".", STATE_PATH)
     return load_current_state(".", STATE_PATH)
 
 def commit_checkpoint(extra_paths=None):
