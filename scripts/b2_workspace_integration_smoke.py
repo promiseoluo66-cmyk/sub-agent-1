@@ -6,7 +6,13 @@ import hashlib
 import json
 import os
 import tempfile
+import sys
 from pathlib import Path
+
+# Running a script by path puts scripts/ (not the repository root) on sys.path.
+# The workspace adapter lives at the repository root.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from b2_workspace import B2Workspace
 
