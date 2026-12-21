@@ -136,6 +136,35 @@ class RecoverySafetyTests(unittest.TestCase):
                 restored["history"][-1]["event"], "blocked_task_reconciled"
             )
 
+    def test_resumes_planner_failure_checkpoint_without_steps_and_preserves_budget(self):
+        state = {
+            "task_id": "taskforge-25-step-acceptance-001",
+            "project_id": "taskforge-25-step-acceptance-001",
+            "status": "blocked",
+            "blocked_reason": "Planner returned empty message content",
+            "steps": [],
+            "token_budget": 1_000_000,
+            "max_llm_calls": 60,
+            "llm_calls_used": 1,
+            "token_usage": {"input": 1108, "output": 4096},
+            "max_steps_per_run": 5,
+            "workspace_backend": "backblaze_b2",
+            "history": [],
+        }
+        verified = reconcile_blocked_state(state, lambda command: (0, "unused"))
+        self.assertEqual(verified, [])
+        self.assertEqual(state["status"], "in_progress")
+        self.assertIsNone(state["blocked_reason"])
+        self.assertEqual(state["task_id"], "taskforge-25-step-acceptance-001")
+        self.assertEqual(state["project_id"], "taskforge-25-step-acceptance-001")
+        self.assertEqual(state["token_budget"], 1_000_000)
+        self.assertEqual(state["max_llm_calls"], 60)
+        self.assertEqual(state["llm_calls_used"], 1)
+        self.assertEqual(state["token_usage"], {"input": 1108, "output": 4096})
+        self.assertEqual(state["max_steps_per_run"], 5)
+        self.assertEqual(state["workspace_backend"], "backblaze_b2")
+        self.assertEqual(state["history"][-1]["reason"], "no_plan_to_reconcile")
+
     def test_rejects_non_blocked_state(self):
         state = self._state()
         state["status"] = "in_progress"
