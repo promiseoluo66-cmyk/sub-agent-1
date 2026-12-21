@@ -4,7 +4,7 @@ from pathlib import Path
 
 from worker_safety import validate_relative_target
 from dependency_recovery import dependency_graph, invalidate_downstream
-from r2_workspace import is_reserved_workspace_path
+from b2_workspace import is_reserved_workspace_path
 
 
 def reconcile_blocked_state(state, verify_command, file_exists=None, root="."):

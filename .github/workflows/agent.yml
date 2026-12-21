@@ -51,11 +51,12 @@ jobs:
           TASK: ${{ github.event.client_payload.task || '' }}
           TASK_ID: ${{ github.event.client_payload.task_id || inputs.task_id || '' }}
           PROJECT_ID: ${{ github.event.client_payload.project_id || '' }}
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_BUCKET_NAME: ${{ secrets.R2_BUCKET_NAME }}
-          R2_PREFIX: projects
+          B2_ACCESS_KEY_ID: ${{ secrets.B2_ACCESS_KEY_ID }}
+          B2_SECRET_ACCESS_KEY: ${{ secrets.B2_SECRET_ACCESS_KEY }}
+          B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
+          B2_BUCKET: mainboss-workspaces
+          B2_REGION: us-east-005
+          B2_PREFIX: projects
           EVENT: ${{ github.event.action || inputs.event || 'manual' }}
           OBSERVABILITY_DIR: ${{ runner.temp }}/agent-observability
           MAX_STEPS_PER_RUN: "2"

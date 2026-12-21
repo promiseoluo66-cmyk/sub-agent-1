@@ -1,4 +1,4 @@
-"""Durable, task-independent project workspaces backed by Cloudflare R2.
+"""Durable, task-independent project workspaces backed by Backblaze B2.
 
 The workspace manifest is the commit point. File objects are content-addressed and
 uploaded before the manifest is replaced, so an interrupted upload cannot publish a
@@ -30,7 +30,7 @@ EXCLUDED_PARTS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".venv"
 
 
 class WorkspaceError(RuntimeError):
-    """R2 workspace configuration, integrity, or transfer failure."""
+    """B2 workspace configuration, integrity, or transfer failure."""
 
 
 def _safe_project_id(value):
@@ -40,7 +40,7 @@ def _safe_project_id(value):
 
 
 def requires_legacy_migration(state):
-    """Keep a pre-project_id migration pending across failed R2 configuration attempts."""
+    """Keep a pre-project_id migration pending across failed B2 configuration attempts."""
     return (
         isinstance(state, dict)
         and (
@@ -103,12 +103,12 @@ def _not_found(exc):
     return str(error.get("Code", "")) in {"NoSuchKey", "NotFound", "404"} or metadata.get("HTTPStatusCode") == 404
 
 
-class R2Workspace:
-    """Mirror one project workspace to an isolated R2 manifest prefix."""
+class B2Workspace:
+    """Mirror one project workspace to an isolated B2 manifest prefix."""
 
     def __init__(self, client, bucket, project_id, root, prefix="projects"):
         if not isinstance(bucket, str) or not bucket.strip():
-            raise WorkspaceError("R2_BUCKET_NAME is required")
+            raise WorkspaceError("B2_BUCKET is required")
         self.client = client
         self.bucket = bucket.strip()
         self.project_id = _safe_project_id(project_id)
@@ -119,35 +119,54 @@ class R2Workspace:
 
     @classmethod
     def from_env(cls, project_id, root, client=None):
-        account_id = os.environ.get("R2_ACCOUNT_ID", "").strip()
-        access_key = os.environ.get("R2_ACCESS_KEY_ID", "").strip()
-        secret_key = os.environ.get("R2_SECRET_ACCESS_KEY", "").strip()
-        bucket = os.environ.get("R2_BUCKET_NAME", "").strip()
-        prefix = os.environ.get("R2_PREFIX", "projects").strip() or "projects"
-        if not all((account_id, access_key, secret_key, bucket)):
+        endpoint = os.environ.get("B2_ENDPOINT", "").strip().rstrip("/")
+        access_key = os.environ.get("B2_ACCESS_KEY_ID", "").strip()
+        secret_key = os.environ.get("B2_SECRET_ACCESS_KEY", "").strip()
+        bucket = os.environ.get("B2_BUCKET", "").strip()
+        region = os.environ.get("B2_REGION", "").strip()
+        prefix = os.environ.get("B2_PREFIX", "projects").strip() or "projects"
+
+        if not all((endpoint, access_key, secret_key, bucket, region)):
             raise WorkspaceError(
-                "R2 is not configured; set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, "
-                "R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME"
+                "B2 is not configured; set B2_ENDPOINT, B2_ACCESS_KEY_ID, "
+                "B2_SECRET_ACCESS_KEY, B2_BUCKET, and B2_REGION"
             )
-        if not re.fullmatch(r"[a-f0-9]{32}", account_id):
-            raise WorkspaceError("R2_ACCOUNT_ID must be a 32-character Cloudflare account ID")
+        from urllib.parse import urlparse
+        parsed_endpoint = urlparse(endpoint)
+        if (
+            parsed_endpoint.scheme != "https"
+            or not parsed_endpoint.netloc
+            or parsed_endpoint.path not in ("", "/")
+            or parsed_endpoint.query
+            or parsed_endpoint.fragment
+        ):
+            raise WorkspaceError("B2_ENDPOINT must be an HTTPS S3 endpoint without a path")
+        if not re.fullmatch(r"[a-z0-9-]{3,64}", region):
+            raise WorkspaceError("B2_REGION contains an invalid region identifier")
+        if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", bucket):
+            raise WorkspaceError("B2_BUCKET contains an invalid bucket name")
+
         if client is None:
             try:
                 import boto3
+                from botocore.config import Config
             except ImportError as exc:
-                raise WorkspaceError("boto3 is required for the R2 workspace adapter") from exc
+                raise WorkspaceError("boto3 and botocore are required for the B2 workspace adapter") from exc
             client = boto3.client(
                 "s3",
-                endpoint_url=f"https://{account_id}.r2.cloudflarestorage.com",
+                endpoint_url=endpoint,
                 aws_access_key_id=access_key,
                 aws_secret_access_key=secret_key,
-                region_name="auto",
+                region_name=region,
+                config=Config(
+                    signature_version="s3v4",
+                    s3={"addressing_style": "path"},
+                ),
             )
         prefix_parts = prefix.strip("/").split("/")
         if not prefix_parts or any(part in {"", ".", ".."} or not re.fullmatch(r"[A-Za-z0-9._-]+", part) for part in prefix_parts):
-            raise WorkspaceError("R2_PREFIX contains an unsafe path segment")
-        instance = cls(client, bucket, project_id, root, "/".join(prefix_parts))
-        return instance
+            raise WorkspaceError("B2_PREFIX contains an unsafe path segment")
+        return cls(client, bucket, project_id, root, "/".join(prefix_parts))
 
     def _get_manifest(self):
         try:
@@ -155,20 +174,20 @@ class R2Workspace:
         except Exception as exc:
             if _not_found(exc):
                 return {"schema_version": SCHEMA_VERSION, "project_id": self.project_id, "files": {}}
-            raise WorkspaceError(f"unable to read R2 workspace manifest: {type(exc).__name__}") from exc
+            raise WorkspaceError(f"unable to read B2 workspace manifest: {type(exc).__name__}") from exc
         try:
             raw_manifest = response["Body"].read(5 * 1024 * 1024 + 1)
             if len(raw_manifest) > 5 * 1024 * 1024:
-                raise WorkspaceError("R2 workspace manifest exceeds the 5 MiB limit")
+                raise WorkspaceError("B2 workspace manifest exceeds the 5 MiB limit")
             document = json.loads(raw_manifest.decode("utf-8"))
         except (KeyError, UnicodeError, ValueError, AttributeError) as exc:
-            raise WorkspaceError("R2 workspace manifest is unreadable JSON") from exc
+            raise WorkspaceError("B2 workspace manifest is unreadable JSON") from exc
         if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_VERSION:
-            raise WorkspaceError("unsupported or invalid R2 workspace manifest schema")
+            raise WorkspaceError("unsupported or invalid B2 workspace manifest schema")
         if document.get("project_id") != self.project_id or not isinstance(document.get("files"), dict):
-            raise WorkspaceError("R2 workspace manifest identity or files map is invalid")
+            raise WorkspaceError("B2 workspace manifest identity or files map is invalid")
         if len(document["files"]) > MAX_FILES:
-            raise WorkspaceError("R2 workspace manifest exceeds the file-count limit")
+            raise WorkspaceError("B2 workspace manifest exceeds the file-count limit")
         validated = {}
         total = 0
         for raw_path, entry in document["files"].items():
@@ -187,13 +206,13 @@ class R2Workspace:
             total += size
             validated[path] = {"key": expected_key, "sha256": digest, "size": size}
         if total > MAX_TOTAL_BYTES:
-            raise WorkspaceError("R2 workspace manifest exceeds the total-size limit")
+            raise WorkspaceError("B2 workspace manifest exceeds the total-size limit")
         path_set = set(validated)
         for path in path_set:
             parent = PurePosixPath(path).parent
             while str(parent) != ".":
                 if str(parent) in path_set:
-                    raise WorkspaceError("R2 workspace manifest contains file/directory path conflicts")
+                    raise WorkspaceError("B2 workspace manifest contains file/directory path conflicts")
                 parent = parent.parent
         return {"schema_version": SCHEMA_VERSION, "project_id": self.project_id, "files": validated}
 
@@ -307,7 +326,7 @@ class R2Workspace:
                 ContentType="application/json",
             )
         except Exception as exc:
-            raise WorkspaceError(f"unable to publish R2 workspace manifest: {type(exc).__name__}") from exc
+            raise WorkspaceError(f"unable to publish B2 workspace manifest: {type(exc).__name__}") from exc
         old_keys = {item["key"] for item in previous.values() if isinstance(item, dict) and item.get("key")}
         new_keys = {item["key"] for item in entries.values()}
         obsolete = sorted(old_keys - new_keys)
@@ -333,7 +352,7 @@ class R2Workspace:
 
 
 def migrate_legacy_checkout(workspace, state, repo_root="."):
-    """Import only a legacy task's project directories/files into an empty R2 workspace.
+    """Import only a legacy task's project directories/files into an empty B2 workspace.
 
     Older worker runs wrote generated deliverables into the checkout. This one-time
     bridge is enabled only for task states that predate project_id. Worker control

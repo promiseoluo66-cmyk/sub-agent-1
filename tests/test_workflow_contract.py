@@ -9,10 +9,13 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("cancel-in-progress: false", workflow)
         self.assertIn('MAX_STEPS_PER_RUN: "2"', workflow)
 
-    def test_project_files_use_r2_and_git_commits_only_task_state(self):
+    def test_project_files_use_b2_and_git_commits_only_task_state(self):
         workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
         self.assertIn("pip install requests openai boto3", workflow)
-        for secret in ("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME"):
+        self.assertIn("B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com", workflow)
+        self.assertIn("B2_BUCKET: mainboss-workspaces", workflow)
+        self.assertIn("B2_REGION: us-east-005", workflow)
+        for secret in ("B2_ACCESS_KEY_ID", "B2_SECRET_ACCESS_KEY"):
             self.assertIn(f"{secret}: ${{{{ secrets.{secret} }}}}", workflow)
         self.assertIn("git add -- state.json state/", workflow)
         self.assertNotIn("git add -A", workflow)
