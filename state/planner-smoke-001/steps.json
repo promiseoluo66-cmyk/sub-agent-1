@@ -4,9 +4,12 @@
   "steps": [
     {
       "id": 1,
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
-      "last_error": null
+      "last_error": null,
+      "status": "running",
+      "attempt_started_at": "2026-12-21T17:33:23.531908Z",
+      "started_at": "2026-12-21T17:33:23.531908Z"
     }
   ]
 }
