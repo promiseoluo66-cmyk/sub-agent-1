@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    timeout-minutes: 350
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
         with:
@@ -122,9 +122,14 @@ jobs:
           import subprocess
           import uuid
           payload = json.loads(os.environ["REPORT_PAYLOAD"])
-          payload["head_sha"] = subprocess.check_output(
+          details = payload.setdefault("details", {})
+          if not isinstance(details, dict):
+              raise ValueError("report details must be an object")
+          details["head_sha"] = subprocess.check_output(
               ["git", "rev-parse", "HEAD"], text=True
           ).strip()
+          if "head_sha" in payload:
+              raise ValueError("head_sha must remain nested under details")
           serialized = json.dumps(payload)
           delimiter = "REPORT_" + uuid.uuid4().hex
           if delimiter in serialized:

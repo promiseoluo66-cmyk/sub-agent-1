@@ -14,6 +14,19 @@ from worker_preflight import (
 
 
 class WorkerPreflightTests(unittest.TestCase):
+    def test_workflow_finalizer_keeps_head_sha_nested(self):
+        from pathlib import Path
+        workflow = Path(".github/workflows/agent.yml").read_text()
+        self.assertIn('details = payload.setdefault("details", {})', workflow)
+        self.assertIn('details["head_sha"] = subprocess.check_output(', workflow)
+        self.assertNotIn('payload["head_sha"] = subprocess.check_output(', workflow)
+
+    def test_workflow_job_timeout_is_bounded_to_two_hours(self):
+        from pathlib import Path
+        workflow = Path(".github/workflows/agent.yml").read_text()
+        self.assertIn("timeout-minutes: 120", workflow)
+        self.assertNotIn("timeout-minutes: 350", workflow)
+
     def test_plan_accepts_25_steps(self):
         steps = [{"id": index} for index in range(1, 26)]
         self.assertEqual(len(validate_plan_size(steps)), MAX_PLAN_STEPS)
@@ -29,12 +42,12 @@ class WorkerPreflightTests(unittest.TestCase):
 
     def test_run_seconds_default_is_valid_and_below_job_timeout(self):
         self.assertEqual(parse_max_run_seconds(), DEFAULT_MAX_RUN_SECONDS)
-        self.assertEqual(DEFAULT_MAX_RUN_SECONDS, 18_000)
+        self.assertEqual(DEFAULT_MAX_RUN_SECONDS, 5_400)
         self.assertLess(DEFAULT_MAX_RUN_SECONDS, MAX_MAX_RUN_SECONDS)
 
     def test_run_seconds_accepts_upper_bound_and_rejects_out_of_range(self):
-        self.assertEqual(parse_max_run_seconds("19800"), MAX_MAX_RUN_SECONDS)
-        for value in ("bad", "59", "19801"):
+        self.assertEqual(parse_max_run_seconds("6600"), MAX_MAX_RUN_SECONDS)
+        for value in ("bad", "59", "6601", "19800"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 parse_max_run_seconds(value)
 
