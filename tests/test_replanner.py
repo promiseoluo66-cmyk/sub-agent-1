@@ -77,6 +77,31 @@ class ReplannerTests(unittest.TestCase):
             )
         self.assertEqual(state, before)
 
+    def test_failed_step_dependency_is_reconnected_to_replacement_with_new_id(self):
+        state = {
+            "plan_version": 2, "replan_count": 1, "status": "blocked",
+            "steps": [
+                {"id": "v2-8", "target_file": "src/taskforge/io_transfer.py",
+                 "done": False, "attempts": 2, "last_error": "context too large",
+                 "depends_on": []},
+                {"id": 9, "target_file": "src/taskforge/cli.py", "done": False,
+                 "attempts": 0, "depends_on": ["v2-8"]},
+            ],
+            "history": [],
+        }
+        apply_replanned_plan(
+            state,
+            [{"id": 8, "target_file": "src/taskforge/io_transfer.py",
+              "verify": "true", "depends_on": []}],
+            {"kind": "repeated_step_failure", "failed_step_id": "v2-8",
+             "affected_paths": ["src/taskforge/io_transfer.py"]},
+        )
+        by_id = {str(step["id"]): step for step in state["steps"]}
+        self.assertIn("v3-8", by_id)
+        self.assertEqual(by_id["9"]["depends_on"], ["v3-8"])
+        dependency_graph = __import__("dependency_recovery").dependency_graph
+        dependency_graph(state["steps"])
+
     def test_duplicate_proposed_ids_are_rejected(self):
         state = {"plan_version": 1, "steps": [], "history": []}
         with self.assertRaises(ValueError):
