@@ -59,7 +59,9 @@ jobs:
           B2_PREFIX: projects
           EVENT: ${{ github.event.action || inputs.event || 'manual' }}
           OBSERVABILITY_DIR: ${{ runner.temp }}/agent-observability
-          MAX_STEPS_PER_RUN: "2"
+          # The worker applies this override only when TASK_ID exactly matches the allowlisted test task ID.
+          PRE_RUN_TEST_TASK_ID: ${{ vars.PRE_RUN_TEST_TASK_ID || '' }}
+          PRE_RUN_TEST_MAX_STEPS_PER_RUN: ${{ vars.PRE_RUN_TEST_MAX_STEPS_PER_RUN || '2' }}
           MAX_LLM_CALLS: ${{ github.event.client_payload.max_llm_calls || '60' }}
           MAX_TOKENS: ${{ github.event.client_payload.max_tokens || '3000000' }}
           MAX_CONTEXT_TOKENS: ${{ github.event.client_payload.max_context_tokens || '12000' }}

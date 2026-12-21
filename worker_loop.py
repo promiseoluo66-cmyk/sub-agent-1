@@ -15,6 +15,11 @@ from dependency_recovery import order_steps
 from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
+from worker_preflight import (
+    parse_max_run_seconds,
+    resolve_max_steps_per_run,
+    validate_plan_size,
+)
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -69,7 +74,7 @@ def initialize_workspace(state):
 
 client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, max_retries=0, timeout=120.0)
 
-PLANNER_SYSTEM = """You are the Planner for a project workspace worker. Return a plan of 1-20 implementation steps.
+PLANNER_SYSTEM = """You are the Planner for a project workspace worker. Return a plan of 1-25 implementation steps.
 Every step must create or update one ordinary deliverable file and include one verification command that exits 0 only when that file is correct. Verification must be a single executable plus arguments; do not use shell pipes, redirects, chaining, substitutions, or other shell syntax. When useful, include optional context_files (relative paths to existing interfaces/contracts) and depends_on (prior step IDs) so the worker can retrieve exact dependencies.
 CRITICAL FILE SAFETY RULES:
 - NEVER set target_file to anything inside .git/.
@@ -81,7 +86,7 @@ Use the supplied project workspace inventory and existing files to understand in
 If done.md has a done_commands block, incorporate those checks into the final step verify command where practical; do not create a file for the checks themselves.
 Output exactly ONE compact JSON object and nothing else:
 {"steps":[{"id":1,"title":"...","target_file":"relative/path.ext","verify":"..."}]}
-Rules: 1-20 steps; every step must have title, target_file, and verify. Never include reserved/system files. Do not repeat the object.
+Rules: 1-25 steps; every step must have title, target_file, and verify. Never include reserved/system files. Do not repeat the object.
 No markdown fences, explanations, commentary, or trailing content."""
 
 BUILDER_SYSTEM = """You are the Builder. Produce the complete file for the current step.
@@ -114,8 +119,7 @@ def safe_target_path(value, root=None):
 
 
 def validate_plan(steps, root=None):
-    if not isinstance(steps, list) or not 1 <= len(steps) <= 20:
-        raise ValueError("Planner must return between 1 and 20 steps")
+    validate_plan_size(steps)
     seen_ids = set()
     for index, step in enumerate(steps, start=1):
         if not isinstance(step, dict):
@@ -187,12 +191,11 @@ def save_state(state, include_paths=None):
 
 
 def fresh_state(task, task_id):
-    try:
-        max_steps_per_run = int(os.environ.get("MAX_STEPS_PER_RUN", "40"))
-    except ValueError as exc:
-        raise ValueError("MAX_STEPS_PER_RUN must be an integer") from exc
-    if not 1 <= max_steps_per_run <= 40:
-        raise ValueError("MAX_STEPS_PER_RUN must be between 1 and 40")
+    max_steps_per_run = resolve_max_steps_per_run(
+        task_id,
+        os.environ.get("PRE_RUN_TEST_TASK_ID", "").strip(),
+        os.environ.get("PRE_RUN_TEST_MAX_STEPS_PER_RUN"),
+    )
     return {
         "task_id": task_id,
         "project_id": PROJECT_ID or task_id,
@@ -729,12 +732,9 @@ def main():
     started = parse_time(state["started_at"])
     max_hours = float(state.get("max_total_hours", 12))
     steps_this_run = 0
-    try:
-        max_run_seconds = int(os.environ.get("MAX_RUN_SECONDS", "30000"))
-    except ValueError as exc:
-        raise ValueError("MAX_RUN_SECONDS must be an integer") from exc
-    if not 60 <= max_run_seconds <= 330 * 60:
-        raise ValueError("MAX_RUN_SECONDS must be between 60 and 19800")
+    max_run_seconds = parse_max_run_seconds(
+        os.environ.get("MAX_RUN_SECONDS")
+    )
     run_deadline = time.monotonic() + max_run_seconds
 
     state["steps"] = order_steps(state["steps"])
