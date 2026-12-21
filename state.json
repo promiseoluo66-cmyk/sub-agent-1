@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T21:31:28.008010Z",
+  "last_updated": "2026-12-21T21:31:29.339335Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 11057,
@@ -103,10 +103,12 @@
       ],
       "attempts": 1,
       "done": false,
-      "last_error": null,
-      "status": "running",
+      "last_error": "Builder failed after 1 attempt(s): ValueError: Builder returned empty content (finish_reason=length)",
+      "status": "retrying",
       "attempt_started_at": "2026-12-21T21:30:26.233994Z",
-      "started_at": "2026-12-21T21:30:26.233994Z"
+      "started_at": "2026-12-21T21:30:26.233994Z",
+      "duration_seconds": 63.105,
+      "attempt_completed_at": "2026-12-21T21:31:29.338834Z"
     },
     {
       "id": 4,
