@@ -16,11 +16,11 @@
   "total_steps_executed": 0,
   "token_budget": 50000,
   "max_llm_calls": 10,
-  "llm_calls_used": 0,
-  "reserved_tokens": 0,
+  "llm_calls_used": 1,
+  "reserved_tokens": 9350,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:33:13.976983Z",
-  "last_updated": "2026-12-21T17:33:13.977010Z",
+  "last_updated": "2026-12-21T17:33:16.084540Z",
   "blocked_reason": null,
   "history": [],
   "token_usage": {
@@ -35,5 +35,16 @@
     "max_history_events": 8,
     "max_summary_chars": 6000,
     "max_inventory_files": 250
+  },
+  "workspace_backend": "backblaze_b2",
+  "done_commands": [
+    "true"
+  ],
+  "context_summary": "PROJECT GOAL: Create exactly one file named \"hello.py\" containing a minimal Python program that prints \"hello\".  Requirements:  - Keep the implementation to one file. - Do not add unnecessary features, dependencies, or documentation. - Run the program and verify its output is exactly \"hello\". - Complete the task and submit the normal final agent report. - This is a planner and reporting smoke test, not a larger application project.\n\nPROJECT STATUS: pending\n\nCOMPLETED WORK:\n- None yet\n\nREMAINING WORK:\n- None\n\nPERSISTED DECISIONS:\n- None recorded",
+  "context_metrics": {
+    "phase": "planner",
+    "context_chars": 1511,
+    "estimated_context_tokens": 1345,
+    "inventory_files": 0
   }
 }
