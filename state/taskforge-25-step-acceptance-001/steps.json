@@ -125,12 +125,12 @@
       "id": 8,
       "attempts": 2,
       "done": false,
-      "last_error": "Builder context requires approximately 12397 tokens; limit is 12000",
-      "status": "running",
+      "last_error": "Builder context requires approximately 12442 tokens; limit is 12000",
+      "status": "retrying",
       "attempt_started_at": "2026-12-21T21:33:17.754623Z",
       "started_at": "2026-12-21T21:33:15.648358Z",
-      "duration_seconds": 1.08,
-      "attempt_completed_at": "2026-12-21T21:33:16.728112Z"
+      "duration_seconds": 2.861,
+      "attempt_completed_at": "2026-12-21T21:33:19.535462Z"
     },
     {
       "id": 9,
