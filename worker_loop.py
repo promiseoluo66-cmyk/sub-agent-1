@@ -15,6 +15,12 @@ from dependency_recovery import order_steps
 from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
+from planner_resilience import (
+    PLANNER_MAX_OUTPUT_TOKENS,
+    PLANNER_REASONING_EFFORT,
+    planner_error_is_retryable,
+    planner_response_is_empty,
+)
 from worker_preflight import (
     parse_max_run_seconds,
     resolve_max_steps_per_run,
@@ -363,6 +369,7 @@ def planner(state, max_attempts=2, root=None):
         status = None
         content_type = "unknown"
         response_body = ""
+        empty_completion = False
         try:
             messages = [
                 {"role": "system", "content": PLANNER_SYSTEM},
@@ -371,13 +378,16 @@ def planner(state, max_attempts=2, root=None):
                     prompt + "\n\nIMPORTANT: Your previous plan was rejected by deterministic validation. Correct this exact error and return a complete corrected JSON plan. Do not repeat the invalid target or add infrastructure/state steps. Validation error: " + validation_feedback
                 )},
             ]
-            output_limit, reservation = prepare_llm_call(state, messages, 4096)
+            output_limit, reservation = prepare_llm_call(
+                state, messages, PLANNER_MAX_OUTPUT_TOKENS
+            )
             save_state(state)
             raw = client.chat.completions.with_raw_response.create(
                 model=LLM_MODEL,
                 messages=messages,
                 max_tokens=output_limit,
                 temperature=0.2,
+                extra_body={"reasoning_effort": PLANNER_REASONING_EFFORT},
             )
             status = raw.status_code
             content_type = raw.headers.get("content-type", "unknown")
@@ -391,7 +401,8 @@ def planner(state, max_attempts=2, root=None):
             if not response.choices:
                 raise ValueError("Planner API response contained no choices")
             out = response.choices[0].message.content
-            if not isinstance(out, str) or not out.strip():
+            if planner_response_is_empty(out):
+                empty_completion = True
                 raise ValueError("Planner returned empty message content")
 
             try:
@@ -413,7 +424,10 @@ def planner(state, max_attempts=2, root=None):
             last_error = f"{type(exc).__name__}: {exc}"
             # Feed deterministic schema/path rejections into the next attempt.
             # Repeating the same prompt caused identical reserved-path failures.
-            if isinstance(exc, (ValueError, TypeError, json.JSONDecodeError)):
+            if (
+                not empty_completion
+                and isinstance(exc, (ValueError, TypeError, json.JSONDecodeError))
+            ):
                 validation_feedback = safe_response_excerpt(last_error, 500)
             error_response = getattr(exc, "response", None)
             if error_response is not None:
@@ -437,7 +451,7 @@ def planner(state, max_attempts=2, root=None):
             )
 
             headers = getattr(error_response, "headers", {}) if error_response is not None else {}
-            retryable = retryable_provider_error(exc)
+            retryable = planner_error_is_retryable(exc, empty_completion=empty_completion)
             if attempt >= max_attempts or not retryable:
                 break
             delay = retry_delay_seconds(headers, attempt)
