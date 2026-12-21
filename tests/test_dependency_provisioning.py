@@ -33,7 +33,7 @@ class DependencyProvisioningTests(unittest.TestCase):
             ).strip()
             package = Path(site) / "pytest"
             package.mkdir(exist_ok=True)
-            (package / "__init__.py").write_text("__version__ = 'test-stub'\\n", encoding="utf-8")
+            (package / "__init__.py").write_text("__version__ = 'test-stub'\n", encoding="utf-8")
 
         with patch.object(deps, "_run", side_effect=fake_install) as run:
             report = deps.provision_declared(self.root)
@@ -58,7 +58,7 @@ class DependencyProvisioningTests(unittest.TestCase):
             ).strip()
             package = Path(site) / "requests"
             package.mkdir(exist_ok=True)
-            (package / "__init__.py").write_text("__version__ = 'test-stub'\\n", encoding="utf-8")
+            (package / "__init__.py").write_text("__version__ = 'test-stub'\n", encoding="utf-8")
 
         with patch.object(deps, "_run", side_effect=fake_install) as run:
             record = deps.install_allowlisted("python", "requests", self.root)
@@ -133,7 +133,7 @@ class DependencyProvisioningTests(unittest.TestCase):
     def test_worker_invokes_builder_correction_and_reverification(self):
         source = Path("worker_loop.py").read_text(encoding="utf-8")
         self.assertIn("classify_missing_dependency(output, root)", source)
-        self.assertIn("builder_dependency_feedback(language, name)", source)
+        self.assertIn("retry_with_builder_correction(", source)
         self.assertIn("builder(state, step, root=root)", source)
         self.assertIn('rc, output = run_cmd(step["verify"], cwd=root, env=env)', source)
 
