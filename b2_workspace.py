@@ -108,7 +108,7 @@ class B2Workspace:
 
     def __init__(self, client, bucket, project_id, root, prefix="projects"):
         if not isinstance(bucket, str) or not bucket.strip():
-            raise WorkspaceError("B2_BUCKET_NAME is required")
+            raise WorkspaceError("B2_BUCKET is required")
         self.client = client
         self.bucket = bucket.strip()
         self.project_id = _safe_project_id(project_id)
