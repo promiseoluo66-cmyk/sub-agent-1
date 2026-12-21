@@ -1,0 +1,1 @@
+{"event": "planner_failed", "event_id": "ac8cda691156778c237960aa394e8c4fcfb87d466f75283932b59c5a99072c02", "reason": "Planner failed: Planner failed after 1 attempt(s): ValueError: Planner returned empty message content", "ts": "2026-12-21T17:01:02.314275Z"}
