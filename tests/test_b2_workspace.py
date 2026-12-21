@@ -2,11 +2,13 @@ import hashlib
 import io
 import json
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from pathlib import Path
 
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
+from runtime_budget import RuntimeBudgetExpired
 
 
 class MissingObject(Exception):
@@ -33,9 +35,67 @@ class FakeS3:
         return {"Deleted": Delete.get("Objects", [])}
 
 
+class SlowTransfersS3(FakeS3):
+    def get_object(self, Bucket, Key):
+        if "/objects/" in Key:
+            time.sleep(0.03)
+        return super().get_object(Bucket, Key)
+
+    def put_object(self, Bucket, Key, Body, **kwargs):
+        if "/objects/" in Key:
+            time.sleep(0.03)
+        return super().put_object(Bucket, Key, Body, **kwargs)
+
+
 class B2WorkspaceTests(unittest.TestCase):
     def make_workspace(self, client, root, project_id="project-123"):
         return B2Workspace(client, "test-bucket", project_id, root)
+
+    def test_slow_restore_expires_without_exposing_partial_workspace(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "source"
+            source.mkdir()
+            (source / "one.txt").write_text("one", encoding="utf-8")
+            (source / "two.txt").write_text("two", encoding="utf-8")
+            self.make_workspace(client, source).publish()
+
+            slow = SlowTransfersS3()
+            slow.objects = dict(client.objects)
+            root = Path(temporary) / "restored"
+            workspace = self.make_workspace(slow, root)
+            with self.assertRaises(RuntimeBudgetExpired):
+                workspace.restore(deadline=time.monotonic() + 0.01)
+
+            self.assertFalse(root.exists(), "partial restore must not create the live workspace root")
+            self.assertFalse(list(Path(temporary).glob(".restored.restore-*")))
+
+    def test_slow_publish_expires_before_manifest_commit(self):
+        client = FakeS3()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "workspace"
+            root.mkdir()
+            target = root / "app.txt"
+            target.write_text("version one", encoding="utf-8")
+            workspace = self.make_workspace(client, root)
+            workspace.publish()
+            manifest_before = client.objects[("test-bucket", workspace.manifest_key)]
+            target.write_text("version two", encoding="utf-8")
+
+            slow = SlowTransfersS3()
+            slow.objects = client.objects
+            workspace.client = slow
+            with self.assertRaises(RuntimeBudgetExpired):
+                workspace.publish(deadline=time.monotonic() + 0.01)
+
+            self.assertEqual(
+                slow.objects[("test-bucket", workspace.manifest_key)],
+                manifest_before,
+                "the prior manifest must remain the committed snapshot",
+            )
+            committed = json.loads(manifest_before.decode("utf-8"))
+            old_key = committed["files"]["app.txt"]["key"]
+            self.assertEqual(slow.objects[("test-bucket", old_key)], b"version one")
 
     def test_from_env_fails_closed_when_b2_credentials_are_missing(self):
         with patch.dict("os.environ", {

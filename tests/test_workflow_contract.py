@@ -31,7 +31,8 @@ class WorkflowContractTests(unittest.TestCase):
 
     def test_project_files_use_b2_and_git_commits_only_task_state(self):
         workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
-        self.assertIn("pip install requests openai boto3", workflow)
+        self.assertIn("requests openai boto3", workflow)
+        self.assertIn("--timeout 30 --retries 1", workflow)
         self.assertIn("B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com", workflow)
         self.assertIn("B2_BUCKET: mainboss-workspaces", workflow)
         self.assertIn("B2_REGION: us-east-005", workflow)
