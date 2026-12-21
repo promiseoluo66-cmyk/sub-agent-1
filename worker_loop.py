@@ -312,7 +312,7 @@ def run_cmd(cmd, timeout=300, cwd=None):
         raise ValueError("MAX_VERIFY_TIMEOUT_SECONDS must be an integer") from exc
     if not 1 <= ceiling <= 1800:
         raise ValueError("MAX_VERIFY_TIMEOUT_SECONDS must be between 1 and 1800")
-    bounded_timeout = min(max(1, int(timeout)), ceiling)
+    bounded_timeout = min(max(1, int(timeout)), ceiling, max(1, int(remaining_timeout(ceiling))))
     if shutil.which("rtk") and not cmd.lstrip().startswith("rtk "):
         cmd = "rtk " + cmd
     return run_isolated_command(cmd, bounded_timeout, cwd=cwd or WORKSPACE_ROOT)
@@ -737,6 +737,13 @@ def main():
             state["status"] = "in_progress"
             state["blocked_reason"] = None
             save_state(state)
+        except RuntimeBudgetExpired as exc:
+            state["status"] = "in_progress"
+            state.setdefault("history", []).append({"event": "planner_runtime_checkpoint", "reason": str(exc), "ts": now()})
+            save_state(state)
+            set_output("continue_payload", json.dumps({"task_id": state["task_id"], "project_id": state.get("project_id"), "ref": "main"}))
+            set_output("action", "continue")
+            return
         except Exception as exc:
             state["status"] = "blocked"
             state["blocked_reason"] = f"Planner failed: {safe_response_excerpt(exc, 500)}"
