@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-21T22:06:10.296823Z",
+  "last_updated": "2026-12-21T22:06:12.676295Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 55140,
@@ -223,13 +223,19 @@
       ],
       "depends_on": [],
       "attempts": 1,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "running",
+      "done": true,
+      "last_error": null,
+      "status": "completed",
       "attempt_started_at": "2026-12-21T22:05:28.868549Z",
       "started_at": "2026-12-21T21:35:34.174185Z",
-      "duration_seconds": 3.076,
-      "attempt_completed_at": "2026-12-21T21:35:38.735267Z"
+      "duration_seconds": 46.883,
+      "attempt_completed_at": "2026-12-21T22:06:12.675405Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": ""
+      },
+      "completed_at": "2026-12-21T22:06:12.675651Z"
     },
     {
       "id": 9,
@@ -764,6 +770,13 @@
         6,
         7
       ]
+    },
+    {
+      "step": "v2-8",
+      "event": "done",
+      "duration_seconds": 43.806826,
+      "attempt": 1,
+      "ts": "2026-12-21T22:06:12.675656Z"
     }
   ]
 }

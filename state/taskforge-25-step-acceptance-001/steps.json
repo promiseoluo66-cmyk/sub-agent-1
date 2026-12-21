@@ -124,13 +124,19 @@
     {
       "id": "v2-8",
       "attempts": 1,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "running",
+      "done": true,
+      "last_error": null,
+      "status": "completed",
       "attempt_started_at": "2026-12-21T22:05:28.868549Z",
       "started_at": "2026-12-21T21:35:34.174185Z",
-      "duration_seconds": 3.076,
-      "attempt_completed_at": "2026-12-21T21:35:38.735267Z"
+      "duration_seconds": 46.883,
+      "attempt_completed_at": "2026-12-21T22:06:12.675405Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": ""
+      },
+      "completed_at": "2026-12-21T22:06:12.675651Z"
     },
     {
       "id": 9,
