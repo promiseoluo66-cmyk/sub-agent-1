@@ -14,7 +14,7 @@ from replanner import replan_trigger, apply_replanned_plan
 from dependency_recovery import order_steps
 from verification_harness import run_verification
 from observability import emit_event, write_task_artifacts
-from r2_workspace import R2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
+from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
 
 LLM_API_KEY = os.environ["LLM_API_KEY"].strip()
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://wekoya-api.wekoya.tech/v1").strip()
@@ -33,7 +33,7 @@ PROJECT_WORKSPACE = None
 
 
 def initialize_workspace(state):
-    """Restore the project snapshot from R2 before planning, building, or recovery."""
+    """Restore the project snapshot from B2 before planning, building, or recovery."""
     global WORKSPACE_ROOT, PROJECT_WORKSPACE
     persisted_project_id = state.get("project_id")
     legacy_task_state = requires_legacy_migration(state)
@@ -51,7 +51,7 @@ def initialize_workspace(state):
         return PROJECT_WORKSPACE
     runner_temp = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir()))
     workspace_path = runner_temp / "agent-project-workspaces" / f"{project_id}-{state['task_id']}"
-    workspace = R2Workspace.from_env(project_id, workspace_path)
+    workspace = B2Workspace.from_env(project_id, workspace_path)
     restored_files = workspace.restore()
     migrated_files = 0
     if legacy_task_state:
@@ -63,8 +63,8 @@ def initialize_workspace(state):
         state["legacy_workspace_migration_pending"] = False
     WORKSPACE_ROOT = workspace_path.resolve()
     PROJECT_WORKSPACE = workspace
-    state["workspace_backend"] = "cloudflare_r2"
-    emit_event("project_workspace_restored", state.get("task_id"), project_id=project_id, files_restored=restored_files, backend="cloudflare_r2")
+    state["workspace_backend"] = "backblaze_b2"
+    emit_event("project_workspace_restored", state.get("task_id"), project_id=project_id, files_restored=restored_files, backend="backblaze_b2")
     return workspace
 
 client = OpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL, max_retries=0, timeout=120.0)
@@ -676,7 +676,7 @@ def main():
         except WorkspaceError as exc:
             state["status"] = "blocked"
             state["workspace_backend"] = "unavailable"
-            state["blocked_reason"] = f"R2 workspace unavailable: {exc}"
+            state["blocked_reason"] = f"B2 workspace unavailable: {exc}"
             save_state(state)
             emit_report(state)
             return
@@ -699,7 +699,7 @@ def main():
     except WorkspaceError as exc:
         state["status"] = "blocked"
         state["workspace_backend"] = "unavailable"
-        state["blocked_reason"] = f"R2 workspace unavailable: {exc}"
+        state["blocked_reason"] = f"B2 workspace unavailable: {exc}"
         save_state(state)
         emit_report(state)
         return
