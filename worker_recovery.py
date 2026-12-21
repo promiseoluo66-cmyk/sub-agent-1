@@ -72,6 +72,8 @@ def reconcile_blocked_state(state, verify_command, file_exists=None, root="."):
             return_code, output = 1, str(exc)
         if return_code == 0:
             step["done"] = True
+            step["status"] = "completed"
+            step["completed_at"] = step.get("completed_at") or __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat().replace("+00:00", "Z")
             step["last_error"] = None
             verified.append(step.get("id"))
         else:
