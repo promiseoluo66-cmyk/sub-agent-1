@@ -152,7 +152,7 @@ def install_allowlisted(language: str, name: str, root: str | Path,
     if not entry:
         raise DependencyProvisionError(f"undeclared_dependency: {name}")
     if language == "python":
-        venv_dir = root / ".taskforge-venv"
+        venv_dir = _venv_path(root)
         if not venv_dir.exists():
             venv.EnvBuilder(with_pip=True, clear=False).create(venv_dir)
         python = venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
