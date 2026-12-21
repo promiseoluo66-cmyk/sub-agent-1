@@ -14,6 +14,13 @@ from worker_preflight import (
 
 
 class WorkerPreflightTests(unittest.TestCase):
+    def test_workflow_finalizer_keeps_head_sha_nested(self):
+        from pathlib import Path
+        workflow = Path(".github/workflows/agent.yml").read_text()
+        self.assertIn('details = payload.setdefault("details", {})', workflow)
+        self.assertIn('details["head_sha"] = subprocess.check_output(', workflow)
+        self.assertNotIn('payload["head_sha"] = subprocess.check_output(', workflow)
+
     def test_workflow_job_timeout_is_bounded_to_two_hours(self):
         from pathlib import Path
         workflow = Path(".github/workflows/agent.yml").read_text()
