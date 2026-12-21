@@ -9,7 +9,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("cancel-in-progress: false", workflow)
         self.assertIn("PRE_RUN_TEST_TASK_ID: ${{ vars.PRE_RUN_TEST_TASK_ID || '' }}", workflow)
         self.assertIn("PRE_RUN_TEST_MAX_STEPS_PER_RUN: ${{ vars.PRE_RUN_TEST_MAX_STEPS_PER_RUN || '2' }}", workflow)
-        self.assertNotRegex(workflow, r"(?m)^\\s+MAX_STEPS_PER_RUN:")
+        self.assertNotRegex(workflow, r"(?m)^\s+MAX_STEPS_PER_RUN:")
         preflight_runtime = Path("worker_loop.py").read_text(encoding="utf-8")
         self.assertIn("resolve_max_steps_per_run(", preflight_runtime)
         preflight = Path("worker_preflight.py").read_text(encoding="utf-8")
