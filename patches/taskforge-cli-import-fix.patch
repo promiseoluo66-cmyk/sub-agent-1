@@ -77,7 +77,7 @@
  def test_add_assigns_unique_ids(data_file: Path) -> None:
      create_task(data_file, "First")
      create_task(data_file, "Second")
-@@ -591,6 +601,58 @@
+@@ -591,6 +601,64 @@
          for task in tasks
      )
  
@@ -144,7 +144,7 @@
  ) -> None:
 --- a/tests/test_storage.py
 +++ b/tests/test_storage.py
-@@ -243,8 +243,23 @@
+@@ -243,7 +243,22 @@
  
  
 -def test_load_tasks_rejects_versioned_transfer_envelope(tmp_path: Path) -> None:
