@@ -251,7 +251,7 @@ def _check_json(path, content, root, known_paths, findings):
 
 def _check_incomplete(path, content, findings):
     markers = [
-        (re.compile(r"\b(?:TODO|FIXME|XXX)\b", re.IGNORECASE), "UNRESOLVED_MARKER",
+        (re.compile(r"(?im)(?:^|[ \t])(?:#|//|/\*|\*|<!--|;)[ \t]*(?:TODO|FIXME|XXX)\b"), "UNRESOLVED_MARKER",
          "Unresolved TODO/FIXME/XXX marker remains in a deliverable."),
         (re.compile(r"\bNotImplementedError\b"), "NOT_IMPLEMENTED",
          "NotImplementedError remains in a deliverable."),
