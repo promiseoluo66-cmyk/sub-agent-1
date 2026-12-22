@@ -1,7 +1,7 @@
 {
   "project_id": "taskforge-25-step-acceptance-001",
   "goal": "Build TaskForge, a complete Python command-line task manager.  Requirements:  1. Create, view, update and delete tasks. 2. Support Low, Medium and High priorities. 3. Support Pending, In Progress and Completed statuses. 4. Search and filter tasks. 5. Persist data using JSON. 6. Implement backup and recovery. 7. Implement import and export. 8. Include a complete test suite with unit and CLI tests. 9. Include pyproject.toml and clear README documentation. 10. Include \".agent/verification.json\" for automated end-to-end verification.  Acceptance criteria:  - Complete all 25 planned deliverables. - Preserve project files across worker runs using private Backblaze B2. - Demonstrate interruption recovery without losing completed work. - Demonstrate coherence checking by detecting an intentionally introduced interface defect. - Demonstrate replanning and repair without repeating completed steps. - Pass the end-to-end verification manifest. - Enforce the approved task-wide budget of 1,000,000 tokens and 60 LLM calls. - Produce a final execution report with metrics and diagnostics.  Use Python, a terminal CLI and JSON persistence. Keep the project coherent, tested and documented.",
-  "status": "blocked",
+  "status": "in_progress",
   "max_step_retries": 2,
   "relay_count": 5,
   "max_relays": 20,
@@ -18,8 +18,8 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T19:28:59.219262Z",
-  "blocked_reason": "max_total_hours exceeded",
+  "last_updated": "2026-12-22T19:45:37.678194Z",
+  "blocked_reason": null,
   "token_usage": {
     "input": 192298,
     "output": 153493
@@ -48,6 +48,7 @@
     "history_events_included": 0
   },
   "coherence_report": null,
+  "active_runtime_seconds": 1130.422,
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
     {
@@ -609,12 +610,6 @@
   "verification": {},
   "history": [
     {
-      "event": "blocked_task_reconciled",
-      "event_id": "ab369092215befe04507312297471f7d9068bfa4b1308aa005e0499e6f2cdb18",
-      "reason": "no_plan_to_reconcile",
-      "verified_steps": []
-    },
-    {
       "event": "planner_failed",
       "event_id": "82adcaa54b11e07b9161a0168bfc1cebba280c1c48bb097f2035df90a595c126",
       "reason": "Planner failed: Planner failed after 1 attempt(s): ValueError: model response contains an incomplete or invalid JSON object: Unterminated string starting at: line 1 column 3332 (char 3331)",
@@ -958,6 +953,33 @@
         10,
         "v2-10",
         "v2-11"
+      ]
+    },
+    {
+      "event": "blocked_task_reconciled",
+      "event_id": "fb2cd627d04f1ce868a7d293685d98de7dc0637185370b3edbc001fd8b729634",
+      "verified_steps": [
+        1,
+        "v3-1",
+        2,
+        "v3-2",
+        3,
+        "v3-3",
+        4,
+        "v3-4",
+        5,
+        6,
+        7,
+        "v2-8",
+        "v3-5",
+        "v3-6",
+        "v3-7",
+        9,
+        "v2-9",
+        10,
+        "v2-10",
+        "v2-11",
+        "v2-19"
       ]
     },
     {
