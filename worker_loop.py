@@ -25,6 +25,8 @@ from planner_resilience import (
     planner_error_is_retryable,
     planner_output_token_limit,
     planner_response_is_empty,
+    builder_output_token_limit,
+    builder_error_is_retryable,
 )
 from runtime_budget import configure_deadline, remaining_timeout, remaining_seconds, RuntimeBudgetExpired
 from task_runtime_budget import account_active_runtime, task_runtime_exceeded
@@ -595,11 +597,13 @@ def builder(state, step, max_attempts=2, root=None):
     context = build_builder_context(state, step, root)
     validation_feedback = None
     last_error = "unknown Builder error"
+    previous_finish_reason = None
 
     for attempt in range(1, max_attempts + 1):
         raw = None
         finish_reason = "unknown"
-        max_tokens = 8192 if attempt == 1 else 12288
+        invalid_json_response = False
+        max_tokens = builder_output_token_limit(attempt, previous_finish_reason)
         user_content = context
         if validation_feedback:
             user_content += (
@@ -644,6 +648,7 @@ def builder(state, step, max_attempts=2, root=None):
             try:
                 data = json.loads(extract_json(out, max_chars=100000))
             except (json.JSONDecodeError, TypeError, ValueError) as exc:
+                invalid_json_response = True
                 raise ValueError(
                     f"Builder returned invalid or incomplete JSON "
                     f"(finish_reason={finish_reason}): {exc}; "
@@ -689,19 +694,37 @@ def builder(state, step, max_attempts=2, root=None):
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
             validation_feedback = safe_response_excerpt(last_error, 1200)
-            emit_event("builder_attempt_failed", state.get("task_id"), step_id=str(step.get("id")), attempt=attempt, error=safe_response_excerpt(last_error, 700))
+            if finish_reason != "unknown":
+                previous_finish_reason = finish_reason
+            retryable = builder_error_is_retryable(
+                exc,
+                finish_reason=finish_reason,
+                invalid_json_response=invalid_json_response,
+            )
+            emit_event(
+                "builder_attempt_failed", state.get("task_id"),
+                step_id=str(step.get("id")), attempt=attempt,
+                error=safe_response_excerpt(last_error, 700),
+                retryable=retryable, finish_reason=finish_reason,
+                max_tokens=max_tokens,
+            )
             error_response = getattr(exc, "response", None)
             status = getattr(error_response, "status_code", getattr(raw, "status_code", None))
             print(
                 f"[builder] attempt={attempt}/{max_attempts} failed "
                 f"http_status={status if status is not None else 'unavailable'} "
                 f"finish_reason={finish_reason} max_tokens={max_tokens} "
-                f"error={safe_response_excerpt(last_error, 900)}"
+                f"retryable={retryable} error={safe_response_excerpt(last_error, 900)}"
             )
             headers = getattr(error_response, "headers", {}) if error_response is not None else {}
-            if attempt >= max_attempts or not retryable_provider_error(exc):
+            if attempt >= max_attempts or not retryable:
                 break
-            time.sleep(retry_delay_seconds(headers, attempt))
+            delay = retry_delay_seconds(headers, attempt)
+            print(
+                f"[builder] retrying after {delay}s with max_tokens="
+                f"{builder_output_token_limit(attempt + 1, previous_finish_reason)}"
+            )
+            time.sleep(delay)
 
     raise RuntimeError(
         f"Builder failed after {attempt} attempt(s): "
