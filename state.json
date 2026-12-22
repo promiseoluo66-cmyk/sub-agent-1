@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T20:12:07.228105Z",
+  "last_updated": "2026-12-22T20:12:09.714327Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 237976,
@@ -48,7 +48,7 @@
     "history_events_included": 0
   },
   "coherence_report": null,
-  "active_runtime_seconds": 1587.764,
+  "active_runtime_seconds": 1590.25,
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
     {
@@ -633,23 +633,23 @@
       "verify": "python -m json.tool .agent/verification.json",
       "depends_on": [],
       "attempts": 1,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "running",
+      "done": true,
+      "last_error": null,
+      "status": "completed",
       "attempt_started_at": "2026-12-22T20:11:32.314095Z",
-      "started_at": "2026-12-22T20:11:32.314095Z"
+      "started_at": "2026-12-22T20:11:32.314095Z",
+      "duration_seconds": 37.399,
+      "attempt_completed_at": "2026-12-22T20:12:09.713057Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": "    \"import\"\n            ],\n            \"required\": true\n        },\n        {\n            \"id\": \"pytest-full\",\n            \"name\": \"Full pytest run\",\n            \"description\": \"Run the complete test suite (unit, CLI subprocess and end-to-end tests).\",\n            \"command\": [\n                \"python\",\n                \"-m\",\n                \"pytest\",\n                \"-q\"\n            ],\n            \"env\": {\n                \"PYTHONPATH\": \"src\"\n            },\n            \"timeout_seconds\": 900,\n    "
+      },
+      "completed_at": "2026-12-22T20:12:09.713531Z"
     }
   ],
   "verification": {},
   "history": [
-    {
-      "attempt": 2,
-      "duration_seconds": 12.743286,
-      "event": "done",
-      "event_id": "9fa88a83235bc0f58c0024f7510d441ac760ff2c969bae7348fbb60cecb87b21",
-      "step": 3,
-      "ts": "2026-12-21T21:31:43.513185Z"
-    },
     {
       "attempt": 1,
       "duration_seconds": 11.665982,
@@ -1042,6 +1042,13 @@
       "duration_seconds": 157.472712,
       "attempt": 1,
       "ts": "2026-12-22T20:11:30.623569Z"
+    },
+    {
+      "step": "v3-11",
+      "event": "done",
+      "duration_seconds": 37.398913,
+      "attempt": 1,
+      "ts": "2026-12-22T20:12:09.713537Z"
     }
   ]
 }

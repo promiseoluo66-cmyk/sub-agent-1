@@ -416,11 +416,19 @@
     {
       "id": "v3-11",
       "attempts": 1,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "running",
+      "done": true,
+      "last_error": null,
+      "status": "completed",
       "attempt_started_at": "2026-12-22T20:11:32.314095Z",
-      "started_at": "2026-12-22T20:11:32.314095Z"
+      "started_at": "2026-12-22T20:11:32.314095Z",
+      "duration_seconds": 37.399,
+      "attempt_completed_at": "2026-12-22T20:12:09.713057Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": "    \"import\"\n            ],\n            \"required\": true\n        },\n        {\n            \"id\": \"pytest-full\",\n            \"name\": \"Full pytest run\",\n            \"description\": \"Run the complete test suite (unit, CLI subprocess and end-to-end tests).\",\n            \"command\": [\n                \"python\",\n                \"-m\",\n                \"pytest\",\n                \"-q\"\n            ],\n            \"env\": {\n                \"PYTHONPATH\": \"src\"\n            },\n            \"timeout_seconds\": 900,\n    "
+      },
+      "completed_at": "2026-12-22T20:12:09.713531Z"
     }
   ]
 }
