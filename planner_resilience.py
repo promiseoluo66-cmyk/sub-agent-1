@@ -33,3 +33,26 @@ def planner_error_is_retryable(
         or finish_reason == "length"
         or retryable_provider_error(error)
     )
+
+# Builder responses wrap complete files in JSON, so they need the same bounded
+# recovery policy as Planner responses. Expand only after an explicit length stop.
+BUILDER_MAX_OUTPUT_TOKENS = 32768
+BUILDER_RETRY_MAX_OUTPUT_TOKENS = 65536
+
+
+def builder_output_token_limit(attempt, previous_finish_reason=None):
+    """Return a larger one-time output allowance only after finish_reason=length."""
+    if int(attempt) == 2 and previous_finish_reason == "length":
+        return BUILDER_RETRY_MAX_OUTPUT_TOKENS
+    return BUILDER_MAX_OUTPUT_TOKENS
+
+
+def builder_error_is_retryable(
+    error, finish_reason=None, invalid_json_response=False
+):
+    """Retry truncation, malformed JSON, and transient provider/transport errors."""
+    return bool(
+        finish_reason == "length"
+        or invalid_json_response
+        or retryable_provider_error(error)
+    )

@@ -20,11 +20,14 @@ from dependency_provisioning import (
 )
 from observability import emit_event, write_task_artifacts
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
+from builder_output import BuilderOutputTooLarge, write_builder_response
 from planner_resilience import (
     PLANNER_REASONING_EFFORT,
     planner_error_is_retryable,
     planner_output_token_limit,
     planner_response_is_empty,
+    builder_output_token_limit,
+    builder_error_is_retryable,
 )
 from runtime_budget import configure_deadline, remaining_timeout, remaining_seconds, RuntimeBudgetExpired
 from task_runtime_budget import account_active_runtime, task_runtime_exceeded
@@ -571,6 +574,11 @@ def planner(state, max_attempts=2, root=None):
             )
 
             headers = getattr(error_response, "headers", {}) if error_response is not None else {}
+            if finish_reason == "length" and attempt >= 2:
+                raise BuilderOutputTooLarge(
+                    f"blocked: output_too_large after retry; "
+                    f"builder_truncated: max_tokens={max_tokens}"
+                ) from exc
             if attempt >= max_attempts or not retryable:
                 break
             delay = retry_delay_seconds(headers, attempt)
@@ -595,11 +603,13 @@ def builder(state, step, max_attempts=2, root=None):
     context = build_builder_context(state, step, root)
     validation_feedback = None
     last_error = "unknown Builder error"
+    previous_finish_reason = None
 
     for attempt in range(1, max_attempts + 1):
         raw = None
         finish_reason = "unknown"
-        max_tokens = 8192 if attempt == 1 else 12288
+        invalid_json_response = False
+        max_tokens = builder_output_token_limit(attempt, previous_finish_reason)
         user_content = context
         if validation_feedback:
             user_content += (
@@ -636,46 +646,20 @@ def builder(state, step, max_attempts=2, root=None):
                     f"Builder returned empty content (finish_reason={finish_reason})"
                 )
             if finish_reason == "length":
+                print(f"builder_truncated: max_tokens={max_tokens}")
+                emit_event(
+                    "builder_truncated", state.get("task_id"),
+                    step_id=str(step.get("id")), attempt=attempt,
+                    max_tokens=max_tokens,
+                )
                 raise ValueError(
                     f"Builder response was truncated at max_tokens={max_tokens} "
                     f"(finish_reason=length)"
                 )
 
-            try:
-                data = json.loads(extract_json(out, max_chars=100000))
-            except (json.JSONDecodeError, TypeError, ValueError) as exc:
-                raise ValueError(
-                    f"Builder returned invalid or incomplete JSON "
-                    f"(finish_reason={finish_reason}): {exc}; "
-                    f"response_chars={len(out)}; excerpt={safe_response_excerpt(out, 500)!r}"
-                ) from exc
-
-            if not isinstance(data, dict):
-                raise ValueError("Builder response JSON root must be an object")
-            expected = safe_target_path(step.get("target_file"), root)
-            path = safe_target_path(data.get("path"), root)
-            if path != expected:
-                raise ValueError(
-                    f"Builder path mismatch: expected {expected!r}, received {path!r}"
-                )
-            content = data.get("content")
-            if not isinstance(content, str):
-                raise ValueError("Builder content must be a string")
-            if path.endswith(".py"):
-                try:
-                    compile(content, path, "exec")
-                except SyntaxError as exc:
-                    location = (
-                        f"line {exc.lineno}, column {exc.offset}"
-                        if exc.lineno else "unknown location"
-                    )
-                    detail = exc.msg or "invalid Python syntax"
-                    raise ValueError(
-                        f"Builder generated invalid Python for {path}: "
-                        f"{detail} ({location}). Return the complete corrected file."
-                    ) from exc
-
-            atomic_write_text(path, content, root)
+            path = write_builder_response(
+                out, finish_reason, step.get("target_file"), root
+            )
             emit_event("builder_completed", state.get("task_id"), step_id=str(step.get("id")), attempt=attempt, target_file=path, response_chars=len(out))
             print(
                 f"[builder] success attempt={attempt}/{max_attempts} "
@@ -689,19 +673,42 @@ def builder(state, step, max_attempts=2, root=None):
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
             validation_feedback = safe_response_excerpt(last_error, 1200)
-            emit_event("builder_attempt_failed", state.get("task_id"), step_id=str(step.get("id")), attempt=attempt, error=safe_response_excerpt(last_error, 700))
+            if finish_reason != "unknown":
+                previous_finish_reason = finish_reason
+            retryable = builder_error_is_retryable(
+                exc,
+                finish_reason=finish_reason,
+                invalid_json_response=invalid_json_response,
+            )
+            emit_event(
+                "builder_attempt_failed", state.get("task_id"),
+                step_id=str(step.get("id")), attempt=attempt,
+                error=safe_response_excerpt(last_error, 700),
+                retryable=retryable, finish_reason=finish_reason,
+                max_tokens=max_tokens,
+            )
             error_response = getattr(exc, "response", None)
             status = getattr(error_response, "status_code", getattr(raw, "status_code", None))
             print(
                 f"[builder] attempt={attempt}/{max_attempts} failed "
                 f"http_status={status if status is not None else 'unavailable'} "
                 f"finish_reason={finish_reason} max_tokens={max_tokens} "
-                f"error={safe_response_excerpt(last_error, 900)}"
+                f"retryable={retryable} error={safe_response_excerpt(last_error, 900)}"
             )
             headers = getattr(error_response, "headers", {}) if error_response is not None else {}
-            if attempt >= max_attempts or not retryable_provider_error(exc):
+            if finish_reason == "length" and attempt >= 2:
+                raise BuilderOutputTooLarge(
+                    f"blocked: output_too_large after retry; "
+                    f"builder_truncated: max_tokens={max_tokens}"
+                ) from exc
+            if attempt >= max_attempts or not retryable:
                 break
-            time.sleep(retry_delay_seconds(headers, attempt))
+            delay = retry_delay_seconds(headers, attempt)
+            print(
+                f"[builder] retrying after {delay}s with max_tokens="
+                f"{builder_output_token_limit(attempt + 1, previous_finish_reason)}"
+            )
+            time.sleep(delay)
 
     raise RuntimeError(
         f"Builder failed after {attempt} attempt(s): "
@@ -997,6 +1004,19 @@ def main():
                 state["status"] = "blocked"
                 state["blocked_reason"] = f"project workspace error: {exc}"
                 emit_event("project_workspace_failed", state.get("task_id"), error=safe_response_excerpt(exc, 500))
+                save_state(state)
+                break
+            except BuilderOutputTooLarge as exc:
+                step["status"] = "blocked"
+                step["attempt_completed_at"] = now()
+                step["last_error"] = safe_response_excerpt(exc, 1500)
+                state["status"] = "blocked"
+                state["blocked_reason"] = "output_too_large"
+                emit_event(
+                    "step_blocked_output_too_large", state.get("task_id"),
+                    step_id=str(step.get("id")),
+                    error=safe_response_excerpt(exc, 500),
+                )
                 save_state(state)
                 break
             except BudgetExceeded as exc:
