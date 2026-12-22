@@ -7,6 +7,10 @@ from planner_resilience import (
     planner_error_is_retryable,
     planner_output_token_limit,
     planner_response_is_empty,
+    BUILDER_MAX_OUTPUT_TOKENS,
+    BUILDER_RETRY_MAX_OUTPUT_TOKENS,
+    builder_output_token_limit,
+    builder_error_is_retryable,
 )
 
 
@@ -53,6 +57,38 @@ class PlannerResilienceTests(unittest.TestCase):
         self.assertEqual(planner_output_token_limit(2, "stop"), 8192)
         self.assertEqual(planner_output_token_limit(2, "length"), 12288)
         self.assertEqual(planner_output_token_limit(3, "length"), 8192)
+
+
+    def test_builder_uses_bounded_output_headroom(self):
+        self.assertEqual(BUILDER_MAX_OUTPUT_TOKENS, 8192)
+        self.assertEqual(BUILDER_RETRY_MAX_OUTPUT_TOKENS, 12288)
+
+    def test_builder_expands_output_only_after_length_stop(self):
+        self.assertEqual(builder_output_token_limit(1), 8192)
+        self.assertEqual(builder_output_token_limit(2, "stop"), 8192)
+        self.assertEqual(builder_output_token_limit(2, "length"), 12288)
+        self.assertEqual(builder_output_token_limit(3, "length"), 8192)
+
+    def test_builder_retries_length_and_invalid_json_responses(self):
+        self.assertTrue(
+            builder_error_is_retryable(
+                ValueError("truncated"), finish_reason="length"
+            )
+        )
+        self.assertTrue(
+            builder_error_is_retryable(
+                ValueError("invalid JSON"), invalid_json_response=True
+            )
+        )
+
+    def test_builder_does_not_retry_non_transient_validation_error(self):
+        self.assertFalse(
+            builder_error_is_retryable(ValueError("path mismatch"))
+        )
+
+    def test_builder_keeps_transient_provider_retries(self):
+        self.assertTrue(builder_error_is_retryable(_ProviderError(503)))
+        self.assertFalse(builder_error_is_retryable(_ProviderError(400)))
 
     def test_non_transient_validation_error_is_not_retryable(self):
         self.assertFalse(planner_error_is_retryable(ValueError("invalid plan")))
