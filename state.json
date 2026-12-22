@@ -1,7 +1,7 @@
 {
   "project_id": "taskforge-25-step-acceptance-001",
   "goal": "Build TaskForge, a complete Python command-line task manager.  Requirements:  1. Create, view, update and delete tasks. 2. Support Low, Medium and High priorities. 3. Support Pending, In Progress and Completed statuses. 4. Search and filter tasks. 5. Persist data using JSON. 6. Implement backup and recovery. 7. Implement import and export. 8. Include a complete test suite with unit and CLI tests. 9. Include pyproject.toml and clear README documentation. 10. Include \".agent/verification.json\" for automated end-to-end verification.  Acceptance criteria:  - Complete all 25 planned deliverables. - Preserve project files across worker runs using private Backblaze B2. - Demonstrate interruption recovery without losing completed work. - Demonstrate coherence checking by detecting an intentionally introduced interface defect. - Demonstrate replanning and repair without repeating completed steps. - Pass the end-to-end verification manifest. - Enforce the approved task-wide budget of 1,000,000 tokens and 60 LLM calls. - Produce a final execution report with metrics and diagnostics.  Use Python, a terminal CLI and JSON persistence. Keep the project coherent, tested and documented.",
-  "status": "in_progress",
+  "status": "completed",
   "max_step_retries": 2,
   "relay_count": 5,
   "max_relays": 20,
@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T23:40:42.167713Z",
+  "last_updated": "2026-12-22T23:40:57.641400Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 237976,
@@ -58,10 +58,10 @@
     },
     "findings": []
   },
-  "active_runtime_seconds": 1642.961,
+  "active_runtime_seconds": 1658.435,
   "verification_report": {
     "schema_version": 1,
-    "status": "failed",
+    "status": "passed",
     "results": [
       {
         "name": "Install pytest",
@@ -77,29 +77,75 @@
         "return_code": 0,
         "failures": [],
         "stdout_excerpt": "",
-        "stderr_excerpt": "ML table is deprecated\n  !!\n  \n          ********************************************************************************\n          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).\n  \n          By 2027-Feb-18, you need to update your project and remove deprecated calls\n          or your builds will no longer be supported.\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    corresp(dist, value, root_dir)\n  /tmp/pip-build-env-donm4jih/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: BuildBackendWarning: License classifiers are deprecated.\n  !!\n  \n          ********************************************************************************\n          Please consider removing the following classifiers in favor of a SPDX license expression:\n  \n          License :: OSI Approved :: MIT License\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    dist._finalize_license_expression()\n  /tmp/pip-build-env-donm4jih/overlay/lib/python3.11/site-packages/setuptools/dist.py:765: BuildBackendWarning: License classifiers are deprecated.\n  !!\n  \n          ********************************************************************************\n          Please consider removing the following classifiers in favor of a SPDX license expression:\n  \n          License :: OSI Approved :: MIT License\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    self._finalize_license_expression()\n"
+        "stderr_excerpt": "ML table is deprecated\n  !!\n  \n          ********************************************************************************\n          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).\n  \n          By 2027-Feb-18, you need to update your project and remove deprecated calls\n          or your builds will no longer be supported.\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    corresp(dist, value, root_dir)\n  /tmp/pip-build-env-_kfavhl2/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: BuildBackendWarning: License classifiers are deprecated.\n  !!\n  \n          ********************************************************************************\n          Please consider removing the following classifiers in favor of a SPDX license expression:\n  \n          License :: OSI Approved :: MIT License\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    dist._finalize_license_expression()\n  /tmp/pip-build-env-_kfavhl2/overlay/lib/python3.11/site-packages/setuptools/dist.py:765: BuildBackendWarning: License classifiers are deprecated.\n  !!\n  \n          ********************************************************************************\n          Please consider removing the following classifiers in favor of a SPDX license expression:\n  \n          License :: OSI Approved :: MIT License\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    self._finalize_license_expression()\n"
       },
       {
         "name": "CLI help lists all subcommands",
         "status": "passed",
         "return_code": 0,
         "failures": [],
-        "stdout_excerpt": "usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\n\nTaskForge - a command-line task manager with JSON persistence.\n\npositional arguments:\n  COMMAND\n    add                 Create a new task.\n    list                List tasks.\n    show                Show a single task.\n    update              Update an existing task.\n    delete              Delete a task.\n    search              Search tasks.\n    backup              Create a timestamped backup of the data file.\n    restore             Restore the data file from a backup.\n    export              Export tasks to a JSON or CSV file.\n    import              Import tasks from a JSON or CSV file.\n\noptions:\n  -h, --help            show this help message and exit\n  --version             Show the TaskForge version and exit.\n  --data DATA, -d DATA  Path to the JSON data file (default: tasks.json). A\n                        directory may also be given.\n",
+        "stdout_excerpt": "usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\n\nTaskForge - a command-line task manager with JSON persistence.\n\npositional arguments:\n  COMMAND\n    add        Create a new task.\n    list       List tasks.\n    show       Show a single task.\n    update     Update an existing task.\n    delete     Delete a task.\n    search     Search tasks.\n    backup     Create a timestamped backup of the data file.\n    restore    Restore the data file from a backup.\n    export     Export tasks to a JSON or CSV file.\n    import     Import tasks from a JSON or CSV file.\n\noptions:\n  -h, --help   show this help message and exit\n  --version    Show the TaskForge version and exit.\n  --data DATA  Path to the JSON data file (default: tasks.json). A directory\n               may also be given.\n",
         "stderr_excerpt": ""
       },
       {
         "name": "Full pytest run",
-        "status": "failed",
-        "return_code": 1,
-        "failures": [
-          "exit code 1, expected 0"
-        ],
-        "stdout_excerpt": "_import_round_t0/imported-csv/tasks.json: expected a JSON list'), (['import', '--format', 'csv', '--input', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\\ntaskforge: error: unrecognized arguments: --input'), (['import', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'Error: Invalid data file /tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/imported-csv/tasks.json: expected a JSON list'), (['import', '--input', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\\ntaskforge: error: unrecognized arguments: --input'), (['import', '-i', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\\ntaskforge: error: unrecognized arguments: -i'), (['import', '--file', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\\ntaskforge: error: unrecognized arguments: --file'), (['import', '--source', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\\ntaskforge: error: unrecognized arguments: --source')]\n\ntests/test_end_to_end.py:306: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_cli.py::test_add_supports_short_flags - Failed: CLI exited ...\nFAILED tests/test_cli.py::test_import_json - Failed: CLI exited with code 1\nFAILED tests/test_cli.py::test_import_csv - Failed: CLI exited with code 1\nFAILED tests/test_end_to_end.py::test_json_export_import_round_trip - Asserti...\nFAILED tests/test_end_to_end.py::test_csv_export_import_round_trip - Assertio...\n5 failed, 229 passed in 7.37s\n",
+        "status": "passed",
+        "return_code": 0,
+        "failures": [],
+        "stdout_excerpt": "........................................................................ [ 30%]\n........................................................................ [ 60%]\n........................................................................ [ 90%]\n......................                                                   [100%]\n238 passed in 10.39s\n",
+        "stderr_excerpt": ""
+      },
+      {
+        "name": "Smoke: add a task",
+        "status": "passed",
+        "return_code": 0,
+        "failures": [],
+        "stdout_excerpt": "Created task 923b101759ba\n",
+        "stderr_excerpt": ""
+      },
+      {
+        "name": "Smoke: list tasks by priority",
+        "status": "passed",
+        "return_code": 0,
+        "failures": [],
+        "stdout_excerpt": "923b101759ba  [Pending]  [High]  Smoke test task\n",
+        "stderr_excerpt": ""
+      },
+      {
+        "name": "Smoke: search tasks",
+        "status": "passed",
+        "return_code": 0,
+        "failures": [],
+        "stdout_excerpt": "923b101759ba  [Pending]  [High]  Smoke test task\n",
+        "stderr_excerpt": ""
+      },
+      {
+        "name": "Smoke: JSON persistence",
+        "status": "passed",
+        "return_code": 0,
+        "failures": [],
+        "stdout_excerpt": "",
+        "stderr_excerpt": ""
+      },
+      {
+        "name": "Smoke: clean up temporary data",
+        "status": "passed",
+        "return_code": 0,
+        "failures": [],
+        "stdout_excerpt": "",
+        "stderr_excerpt": ""
+      },
+      {
+        "name": "Manifest is valid JSON",
+        "status": "passed",
+        "return_code": 0,
+        "failures": [],
+        "stdout_excerpt": "tion\": \"The isolated data file must exist and be valid JSON containing the smoke task.\",\n            \"depends_on\": [\n                \"smoke-add\"\n            ],\n            \"command\": [\n                \"python\",\n                \"-c\",\n                \"import json, pathlib; payload = json.loads(pathlib.Path('.agent/tmp/smoke-tasks.json').read_text(encoding='utf-8')); tasks = payload['tasks'] if isinstance(payload, dict) else payload; assert any(t['title'] == 'Smoke test task' for t in tasks), tasks\"\n            ],\n            \"timeout_seconds\": 60,\n            \"expected_exit_code\": 0,\n            \"required\": true\n        },\n        {\n            \"id\": \"smoke-cleanup\",\n            \"name\": \"Smoke: clean up temporary data\",\n            \"description\": \"Remove the temporary verification data directory so the working tree stays clean.\",\n            \"depends_on\": [\n                \"smoke-add\",\n                \"smoke-list\",\n                \"smoke-search\",\n                \"smoke-json-persistence\"\n            ],\n            \"command\": [\n                \"python\",\n                \"-c\",\n                \"import shutil; shutil.rmtree('.agent/tmp', ignore_errors=True)\"\n            ],\n            \"timeout_seconds\": 60,\n            \"expected_exit_code\": 0,\n            \"required\": true\n        },\n        {\n            \"id\": \"manifest-valid-json\",\n            \"name\": \"Manifest is valid JSON\",\n            \"description\": \"Sanity check that this verification manifest itself parses as JSON.\",\n            \"command\": [\n                \"python\",\n                \"-m\",\n                \"json.tool\",\n                \".agent/verification.json\"\n            ],\n            \"timeout_seconds\": 60,\n            \"expected_exit_code\": 0,\n            \"required\": true\n        }\n    ],\n    \"success_criteria\": {\n        \"all_required_checks_pass\": true,\n        \"notes\": \"The manifest is considered passed only when every required check exits with its expected_exit_code and satisfies all stdout assertions.\"\n    }\n}\n",
         "stderr_excerpt": ""
       }
     ],
-    "started_at": 1797977999.6464283,
-    "finished_at": 1797978009.0735924
+    "started_at": 1797982843.8231652,
+    "finished_at": 1797982857.6404357
   },
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
@@ -703,22 +749,6 @@
   "verification": {},
   "history": [
     {
-      "attempt": 2,
-      "duration_seconds": 21.428997,
-      "event": "done",
-      "event_id": "dbcae1afd72b0f6d4acc430ff357b96e25ae59c328ca74bb8ffdc59dc1a247df",
-      "step": 9,
-      "ts": "2026-12-21T22:07:30.421894Z"
-    },
-    {
-      "attempt": 1,
-      "duration_seconds": 13.164919,
-      "event": "done",
-      "event_id": "536e92dccdbe5473f7ecedf4ace123792b9c9c0cfb276feb2e2c80e143a4787d",
-      "step": "v2-9",
-      "ts": "2026-12-21T22:07:44.971229Z"
-    },
-    {
       "attempt": 1,
       "duration_seconds": 7.602502,
       "event": "done",
@@ -1092,6 +1122,20 @@
         "v3-10",
         "v3-11"
       ]
+    },
+    {
+      "event": "coherence_check",
+      "passed": true,
+      "errors": 0,
+      "warnings": 0,
+      "finding_codes": [],
+      "ts": "2026-12-22T23:40:43.822584Z"
+    },
+    {
+      "event": "e2e_verification",
+      "status": "passed",
+      "result_count": 10,
+      "ts": "2026-12-22T23:40:57.641360Z"
     }
   ]
 }
