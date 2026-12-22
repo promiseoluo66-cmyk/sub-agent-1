@@ -31,3 +31,4 @@
 {"event": "blocked_task_reconciled", "event_id": "fb2cd627d04f1ce868a7d293685d98de7dc0637185370b3edbc001fd8b729634", "verified_steps": [1, "v3-1", 2, "v3-2", 3, "v3-3", 4, "v3-4", 5, 6, 7, "v2-8", "v3-5", "v3-6", "v3-7", 9, "v2-9", 10, "v2-10", "v2-11", "v2-19"]}
 {"attempt": 1, "duration_seconds": 26.628969, "event": "done", "event_id": "8b38f4c1ac529ea9e54f30e819635dad0e756996278b31d11e5e2cca6e964921", "step": 20, "ts": "2026-12-22T19:46:05.749387Z"}
 {"event": "blocked_task_reconciled", "event_id": "4c7839a276835b6afbc5676bdf32080dcf304b92f103a647e4fd293cd320b0c6", "verified_steps": [1, "v3-1", 2, "v3-2", 3, "v3-3", 4, "v3-4", 5, 6, 7, "v2-8", "v3-5", "v3-6", "v3-7", 9, "v2-9", 10, "v2-10", "v2-11", "v2-19", 20, "v3-10"]}
+{"attempt": 1, "duration_seconds": 110.9068, "event": "done", "event_id": "9430f04a6293b0e71d8346da53b162cb4dece34be52fe8e73782ed1145dd09c2", "step": "v3-8", "ts": "2026-12-22T20:08:51.811803Z"}

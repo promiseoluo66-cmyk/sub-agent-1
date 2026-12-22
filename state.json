@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T20:08:45.804870Z",
+  "last_updated": "2026-12-22T20:08:51.812464Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 226847,
@@ -50,7 +50,7 @@
     "history_events_included": 0
   },
   "coherence_report": null,
-  "active_runtime_seconds": 1386.341,
+  "active_runtime_seconds": 1392.349,
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
     {
@@ -581,13 +581,19 @@
       "verify": "python -m py_compile tests/test_cli.py",
       "depends_on": [],
       "attempts": 1,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "running",
+      "done": true,
+      "last_error": null,
+      "status": "completed",
       "attempt_started_at": "2026-12-22T20:07:00.904692Z",
       "started_at": "2026-12-22T19:46:07.139739Z",
-      "duration_seconds": 109.312,
-      "attempt_completed_at": "2026-12-22T19:47:57.940049Z"
+      "duration_seconds": 220.219,
+      "attempt_completed_at": "2026-12-22T20:08:51.811525Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": ""
+      },
+      "completed_at": "2026-12-22T20:08:51.811797Z"
     },
     {
       "id": "v3-9",
@@ -626,14 +632,6 @@
   ],
   "verification": {},
   "history": [
-    {
-      "attempt": 1,
-      "duration_seconds": 9.037541,
-      "event": "done",
-      "event_id": "e77d3d097754065806981ae0f3f090b48c364afd7e83aed7b9eb7e575cb7b4fe",
-      "step": 1,
-      "ts": "2026-12-21T21:30:16.500468Z"
-    },
     {
       "attempt": 1,
       "duration_seconds": 6.770536,
@@ -1028,6 +1026,13 @@
         20,
         "v3-10"
       ]
+    },
+    {
+      "step": "v3-8",
+      "event": "done",
+      "duration_seconds": 110.9068,
+      "attempt": 1,
+      "ts": "2026-12-22T20:08:51.811803Z"
     }
   ]
 }
