@@ -50,8 +50,8 @@ class CoherenceCheckerTests(unittest.TestCase):
         self.assertIn("MISSING_IMPORTED_SYMBOL", {x["code"] for x in report["findings"]})
 
     def test_javascript_named_import_must_be_exported(self):
-        self.write("web/models.js", "export const User = {};\\n")
-        self.write("web/app.js", "import { Missing } from './models.js';\\n")
+        self.write("web/models.js", "export const User = {};\n")
+        self.write("web/app.js", "import { Missing } from './models.js';\n")
         report = check_coherence(self.state([
             {"id": 1, "target_file": "web/models.js", "done": True},
             {"id": 2, "target_file": "web/app.js", "done": True},
@@ -59,8 +59,8 @@ class CoherenceCheckerTests(unittest.TestCase):
         self.assertIn("MISSING_EXPORTED_SYMBOL", {x["code"] for x in report["findings"]})
 
     def test_dependency_cycle_is_reported(self):
-        self.write("src/a.py", "VALUE = 1\\n")
-        self.write("src/b.py", "VALUE = 2\\n")
+        self.write("src/a.py", "VALUE = 1\n")
+        self.write("src/b.py", "VALUE = 2\n")
         report = check_coherence(self.state([
             {"id": 1, "target_file": "src/a.py", "done": True, "depends_on": [2]},
             {"id": 2, "target_file": "src/b.py", "done": True, "depends_on": [1]},
@@ -105,7 +105,7 @@ class CoherenceCheckerTests(unittest.TestCase):
         self.assertIn("NOT_IMPLEMENTED", codes)
 
     def test_package_keyword_todo_is_not_an_unresolved_marker(self):
-        self.write("pyproject.toml", '[project]\\nname = "taskforge"\\nkeywords = ["todo", "tasks"]\\n')
+        self.write("pyproject.toml", '[project]\nname = "taskforge"\nkeywords = ["todo", "tasks"]\n')
         report = check_coherence(self.state([
             {"id": 1, "target_file": "pyproject.toml", "done": True},
         ]), self.root)
@@ -113,7 +113,7 @@ class CoherenceCheckerTests(unittest.TestCase):
         self.assertNotIn("UNRESOLVED_MARKER", {x["code"] for x in report["findings"]})
 
     def test_lowercase_marker_in_comment_is_detected(self):
-        self.write("src/app.py", "# todo: finish implementation\\n")
+        self.write("src/app.py", "# todo: finish implementation\n")
         report = check_coherence(self.state([
             {"id": 1, "target_file": "src/app.py", "done": True},
         ]), self.root)
