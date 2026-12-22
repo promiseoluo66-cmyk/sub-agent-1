@@ -60,14 +60,15 @@ class PlannerResilienceTests(unittest.TestCase):
 
 
     def test_builder_uses_bounded_output_headroom(self):
-        self.assertEqual(BUILDER_MAX_OUTPUT_TOKENS, 8192)
-        self.assertEqual(BUILDER_RETRY_MAX_OUTPUT_TOKENS, 12288)
+        self.assertGreaterEqual(BUILDER_MAX_OUTPUT_TOKENS, 32768)
+        self.assertEqual(BUILDER_MAX_OUTPUT_TOKENS, 32768)
+        self.assertEqual(BUILDER_RETRY_MAX_OUTPUT_TOKENS, 65536)
 
     def test_builder_expands_output_only_after_length_stop(self):
-        self.assertEqual(builder_output_token_limit(1), 8192)
-        self.assertEqual(builder_output_token_limit(2, "stop"), 8192)
-        self.assertEqual(builder_output_token_limit(2, "length"), 12288)
-        self.assertEqual(builder_output_token_limit(3, "length"), 8192)
+        self.assertEqual(builder_output_token_limit(1), 32768)
+        self.assertEqual(builder_output_token_limit(2, "stop"), 32768)
+        self.assertEqual(builder_output_token_limit(2, "length"), 65536)
+        self.assertEqual(builder_output_token_limit(3, "length"), 32768)
 
     def test_synthetic_200_line_builder_file_is_written_completely(self):
         import json
