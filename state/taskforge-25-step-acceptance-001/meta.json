@@ -15,14 +15,14 @@
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 41,
-  "reserved_tokens": 44172,
+  "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T20:07:02.198208Z",
+  "last_updated": "2026-12-22T20:08:45.804870Z",
   "blocked_reason": null,
   "token_usage": {
-    "input": 218014,
-    "output": 172829
+    "input": 226847,
+    "output": 186678
   },
   "context_limits": {
     "max_context_tokens": 12000,
@@ -50,7 +50,7 @@
     "history_events_included": 0
   },
   "coherence_report": null,
-  "active_runtime_seconds": 1282.734,
+  "active_runtime_seconds": 1386.341,
   "task_id": "taskforge-25-step-acceptance-001",
   "schema_version": 1
 }
