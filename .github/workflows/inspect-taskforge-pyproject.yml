@@ -1,0 +1,85 @@
+name: Inspect TaskForge pyproject.toml from B2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install B2 S3 client
+        run: python -m pip install --disable-pip-version-check --no-input boto3
+
+      - name: Fetch and verify pyproject.toml
+        env:
+          B2_ACCESS_KEY_ID: ${{ secrets.B2_ACCESS_KEY_ID }}
+          B2_SECRET_ACCESS_KEY: ${{ secrets.B2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import boto3
+
+          project_id = "taskforge-25-step-acceptance-001"
+          bucket = "mainboss-workspaces"
+          region = "us-east-005"
+          endpoint = "https://s3.us-east-005.backblazeb2.com"
+          prefix = f"projects/{project_id}/workspace"
+          manifest_key = f"{prefix}/manifest.json"
+
+          access_key = os.environ.get("B2_ACCESS_KEY_ID", "").strip()
+          secret_key = os.environ.get("B2_SECRET_ACCESS_KEY", "").strip()
+          if not access_key or not secret_key:
+              raise SystemExit("Required B2 GitHub Secrets are missing.")
+
+          s3 = boto3.client(
+              "s3",
+              endpoint_url=endpoint,
+              aws_access_key_id=access_key,
+              aws_secret_access_key=secret_key,
+              region_name=region,
+          )
+          response = s3.get_object(Bucket=bucket, Key=manifest_key)
+          manifest = json.loads(response["Body"].read(5 * 1024 * 1024 + 1))
+          if manifest.get("schema_version") != 1 or manifest.get("project_id") != project_id:
+              raise SystemExit("B2 manifest schema or project identity mismatch.")
+
+          entry = manifest.get("files", {}).get("pyproject.toml")
+          if not isinstance(entry, dict):
+              raise SystemExit("pyproject.toml is not present in the published workspace manifest.")
+
+          digest = entry.get("sha256")
+          size = entry.get("size")
+          expected_key = f"{prefix}/objects/{digest}"
+          if entry.get("key") != expected_key or not isinstance(digest, str) or len(digest) != 64:
+              raise SystemExit("Manifest contains an invalid pyproject.toml object reference.")
+          if not isinstance(size, int) or size < 0 or size > 25 * 1024 * 1024:
+              raise SystemExit("Manifest contains an invalid pyproject.toml size.")
+
+          obj = s3.get_object(Bucket=bucket, Key=expected_key)
+          content = obj["Body"].read(25 * 1024 * 1024 + 1)
+          if len(content) != size or hashlib.sha256(content).hexdigest() != digest:
+              raise SystemExit("Downloaded pyproject.toml failed size/SHA-256 verification.")
+
+          output = Path("inspect/pyproject.toml")
+          output.parent.mkdir(parents=True, exist_ok=True)
+          output.write_bytes(content)
+          print(f"Retrieved and verified {output}: {size} bytes, SHA-256 {digest}")
+          PY
+
+      - name: Upload inspection artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: taskforge-pyproject
+          path: inspect/pyproject.toml
+          if-no-files-found: error
+          retention-days: 7
