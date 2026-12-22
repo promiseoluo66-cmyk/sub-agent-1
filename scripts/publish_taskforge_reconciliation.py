@@ -13,7 +13,7 @@ from b2_workspace import B2Workspace
 
 PROJECT_ID = "taskforge-25-step-acceptance-001"
 PATCH_PATH = Path(".reconciliation/taskforge-reconciliation.patch.gz.b64")
-PATCH_SHA256 = "f7bd8b5c75ed062f37bafe55ecb9a24754a117945e7b86e735092c6bc483afd7"
+PATCH_SHA256 = "673ebfa3a204acf3783eef6879d330105d5b80bf1ebc8fe4870432479779c7d2"
 BASELINE = {
     "pyproject.toml": "820726cdaa526adc363a8e38a47a1c8d7bb4eda60f5b5559d65f5db83391b926",
     "src/taskforge/__init__.py": "7e83382559417730b1e3d5296167ca0308704fafdb459a8a280aef438fb083ba",
