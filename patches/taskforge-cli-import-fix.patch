@@ -30,7 +30,7 @@
  
      Raises:
          ValueError: if the file contains invalid JSON or malformed task data.
-@@ -49,13 +51,21 @@
+@@ -49,13 +49,21 @@
      except json.JSONDecodeError as exc:
          raise ValueError(f"Invalid JSON in data file {file_path}: {exc}") from exc
  
@@ -60,7 +60,7 @@
      tasks: list[Task] = []
 --- a/tests/test_cli.py
 +++ b/tests/test_cli.py
-@@ -236,6 +236,15 @@
+@@ -241,6 +241,15 @@
      assert task["description"] == "Desc"
      assert task["priority"] == "Low"
  
@@ -78,7 +78,7 @@
  def test_add_assigns_unique_ids(data_file: Path) -> None:
      create_task(data_file, "First")
      create_task(data_file, "Second")
-@@ -585,6 +594,57 @@
+@@ -591,6 +601,58 @@
          for task in tasks
      )
  
@@ -149,11 +149,12 @@
  
  
 -def test_load_tasks_rejects_versioned_transfer_envelope(tmp_path: Path) -> None:
-+def test_load_tasks_accepts_versioned_data_envelope(tmp_path: Path) -> None:
-     target = tmp_path / "tasks.json"
+-    target = tmp_path / "tasks.json"
 -    target.write_text(json.dumps({"version": 1, "tasks": []}), encoding="utf-8")
 -    with pytest.raises(ValueError):
 -        load_tasks(target)
++def test_load_tasks_accepts_versioned_data_envelope(tmp_path: Path) -> None:
++    target = tmp_path / "tasks.json"
 +    expected = _make_task("t-versioned", "Versioned task")
 +    target.write_text(
 +        json.dumps({"version": 1, "tasks": [expected.to_dict()]}),
