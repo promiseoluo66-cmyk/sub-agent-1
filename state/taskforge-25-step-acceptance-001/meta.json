@@ -1,7 +1,7 @@
 {
   "project_id": "taskforge-25-step-acceptance-001",
   "goal": "Build TaskForge, a complete Python command-line task manager.  Requirements:  1. Create, view, update and delete tasks. 2. Support Low, Medium and High priorities. 3. Support Pending, In Progress and Completed statuses. 4. Search and filter tasks. 5. Persist data using JSON. 6. Implement backup and recovery. 7. Implement import and export. 8. Include a complete test suite with unit and CLI tests. 9. Include pyproject.toml and clear README documentation. 10. Include \".agent/verification.json\" for automated end-to-end verification.  Acceptance criteria:  - Complete all 25 planned deliverables. - Preserve project files across worker runs using private Backblaze B2. - Demonstrate interruption recovery without losing completed work. - Demonstrate coherence checking by detecting an intentionally introduced interface defect. - Demonstrate replanning and repair without repeating completed steps. - Pass the end-to-end verification manifest. - Enforce the approved task-wide budget of 1,000,000 tokens and 60 LLM calls. - Produce a final execution report with metrics and diagnostics.  Use Python, a terminal CLI and JSON persistence. Keep the project coherent, tested and documented.",
-  "status": "in_progress",
+  "status": "blocked",
   "max_step_retries": 2,
   "relay_count": 5,
   "max_relays": 20,
@@ -18,8 +18,8 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T21:41:59.547774Z",
-  "blocked_reason": null,
+  "last_updated": "2026-12-22T21:42:04.152649Z",
+  "blocked_reason": "E2E verification failed: harness: check_4.timeout_seconds must be between 1 and 300",
   "token_usage": {
     "input": 237976,
     "output": 215634
@@ -58,21 +58,45 @@
     },
     "findings": []
   },
-  "active_runtime_seconds": 1609.67,
+  "active_runtime_seconds": 1614.275,
   "verification_report": {
     "schema_version": 1,
     "status": "failed",
     "results": [
       {
+        "name": "Install pytest",
+        "status": "passed",
+        "return_code": 0,
+        "failures": [],
+        "stdout_excerpt": "",
+        "stderr_excerpt": ""
+      },
+      {
+        "name": "Install TaskForge in editable mode",
+        "status": "passed",
+        "return_code": 0,
+        "failures": [],
+        "stdout_excerpt": "",
+        "stderr_excerpt": "ML table is deprecated\n  !!\n  \n          ********************************************************************************\n          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).\n  \n          By 2027-Feb-18, you need to update your project and remove deprecated calls\n          or your builds will no longer be supported.\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    corresp(dist, value, root_dir)\n  /tmp/pip-build-env-toeuuky9/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: BuildBackendWarning: License classifiers are deprecated.\n  !!\n  \n          ********************************************************************************\n          Please consider removing the following classifiers in favor of a SPDX license expression:\n  \n          License :: OSI Approved :: MIT License\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    dist._finalize_license_expression()\n  /tmp/pip-build-env-toeuuky9/overlay/lib/python3.11/site-packages/setuptools/dist.py:765: BuildBackendWarning: License classifiers are deprecated.\n  !!\n  \n          ********************************************************************************\n          Please consider removing the following classifiers in favor of a SPDX license expression:\n  \n          License :: OSI Approved :: MIT License\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    self._finalize_license_expression()\n"
+      },
+      {
+        "name": "CLI help lists all subcommands",
+        "status": "passed",
+        "return_code": 0,
+        "failures": [],
+        "stdout_excerpt": "usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\n\nTaskForge - a command-line task manager with JSON persistence.\n\npositional arguments:\n  COMMAND\n    add                 Create a new task.\n    list                List tasks.\n    show                Show a single task.\n    update              Update an existing task.\n    delete              Delete a task.\n    search              Search tasks.\n    backup              Create a timestamped backup of the data file.\n    restore             Restore the data file from a backup.\n    export              Export tasks to a JSON or CSV file.\n    import              Import tasks from a JSON or CSV file.\n\noptions:\n  -h, --help            show this help message and exit\n  --version             Show the TaskForge version and exit.\n  --data DATA, -d DATA  Path to the JSON data file (default: tasks.json). A\n                        directory may also be given.\n",
+        "stderr_excerpt": ""
+      },
+      {
         "name": "harness",
         "status": "failed",
         "failures": [
-          "check_1.argv must be a non-empty array (max 40 items)"
+          "check_4.timeout_seconds must be between 1 and 300"
         ]
       }
     ],
-    "started_at": 1797974654.7238529,
-    "finished_at": 1797974654.7239282
+    "started_at": 1797975720.9491708,
+    "finished_at": 1797975724.1520634
   },
   "task_id": "taskforge-25-step-acceptance-001",
   "schema_version": 1
