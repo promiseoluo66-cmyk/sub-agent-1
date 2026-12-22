@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T19:46:00.193204Z",
+  "last_updated": "2026-12-22T19:46:05.750025Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 200308,
@@ -51,7 +51,7 @@
     "history_events_included": 0
   },
   "coherence_report": null,
-  "active_runtime_seconds": 1152.937,
+  "active_runtime_seconds": 1158.494,
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
     {
@@ -561,11 +561,19 @@
         "reason": "plan revised after failed or incoherent upstream work"
       },
       "attempts": 1,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "running",
+      "done": true,
+      "last_error": null,
+      "status": "completed",
       "attempt_started_at": "2026-12-22T19:45:39.120112Z",
-      "started_at": "2026-12-22T19:45:39.120112Z"
+      "started_at": "2026-12-22T19:45:39.120112Z",
+      "duration_seconds": 26.629,
+      "attempt_completed_at": "2026-12-22T19:46:05.749112Z",
+      "verification": {
+        "exit_code": 0,
+        "passed": true,
+        "output_excerpt": ""
+      },
+      "completed_at": "2026-12-22T19:46:05.749381Z"
     },
     {
       "id": "v3-8",
@@ -614,12 +622,6 @@
   ],
   "verification": {},
   "history": [
-    {
-      "event": "planner_failed",
-      "event_id": "82adcaa54b11e07b9161a0168bfc1cebba280c1c48bb097f2035df90a595c126",
-      "reason": "Planner failed: Planner failed after 1 attempt(s): ValueError: model response contains an incomplete or invalid JSON object: Unterminated string starting at: line 1 column 3332 (char 3331)",
-      "ts": "2026-12-21T20:29:20.066927Z"
-    },
     {
       "attempt": 1,
       "duration_seconds": 9.037541,
@@ -1012,6 +1014,13 @@
         "v2-11",
         "v2-19"
       ]
+    },
+    {
+      "step": 20,
+      "event": "done",
+      "duration_seconds": 26.628969,
+      "attempt": 1,
+      "ts": "2026-12-22T19:46:05.749387Z"
     }
   ]
 }

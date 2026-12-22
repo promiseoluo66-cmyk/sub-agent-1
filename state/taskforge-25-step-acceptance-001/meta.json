@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T19:46:00.193204Z",
+  "last_updated": "2026-12-22T19:46:05.750025Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 200308,
@@ -51,7 +51,7 @@
     "history_events_included": 0
   },
   "coherence_report": null,
-  "active_runtime_seconds": 1152.937,
+  "active_runtime_seconds": 1158.494,
   "task_id": "taskforge-25-step-acceptance-001",
   "schema_version": 1
 }
