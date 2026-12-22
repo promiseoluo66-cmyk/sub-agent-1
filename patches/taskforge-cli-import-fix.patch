@@ -1,0 +1,174 @@
+--- a/src/taskforge/cli.py
++++ b/src/taskforge/cli.py
+@@ -54,7 +54,6 @@
+     )
+     parser.add_argument(
+         "--data",
+-        "-d",
+         default=str(DEFAULT_DATA_PATH),
+         help=(
+             "Path to the JSON data file (default: %(default)s). "
+@@ -69,6 +68,7 @@
+     add_parser.add_argument("title", help="Task title.")
+     add_parser.add_argument(
+         "--description",
++        "-d",
+         "-D",
+         default="",
+         help="Optional task description.",
+--- a/src/taskforge/storage.py
++++ b/src/taskforge/storage.py
+@@ -29,8 +29,9 @@
+ def load_tasks(path: "str | os.PathLike[str]") -> list[Task]:
+     """Load tasks from a JSON file.
+ 
+-    A missing file is treated as an empty task list. The canonical storage
+-    format is a bare JSON list of task dictionaries.
++    Accepts the legacy bare JSON list and the documented version-1 object
++    envelope (``{"version": 1, "tasks": [...]}``). Writes continue to use
++    the legacy list format for compatibility.
+ 
+     Raises:
+         ValueError: if the file contains invalid JSON or malformed task data.
+@@ -49,13 +49,21 @@
+     except json.JSONDecodeError as exc:
+         raise ValueError(f"Invalid JSON in data file {file_path}: {exc}") from exc
+ 
+-    if not isinstance(data, list):
+-        raise ValueError(f"Invalid data file {file_path}: expected a JSON list")
+-    entries = data
+-
+-    if not isinstance(entries, list):
++    if isinstance(data, list):
++        entries = data
++    elif isinstance(data, dict):
++        if data.get("version") != 1:
++            raise ValueError(
++                f"Invalid data file {file_path}: unsupported or missing version"
++            )
++        entries = data.get("tasks")
++        if not isinstance(entries, list):
++            raise ValueError(
++                f"Invalid data file {file_path}: 'tasks' must be a list"
++            )
++    else:
+         raise ValueError(
+-            f"Invalid data file {file_path}: 'tasks' must be a list"
++            f"Invalid data file {file_path}: expected a JSON list or version-1 object"
+         )
+ 
+     tasks: list[Task] = []
+--- a/tests/test_cli.py
++++ b/tests/test_cli.py
+@@ -241,6 +241,16 @@
+     assert task["description"] == "Desc"
+     assert task["priority"] == "Low"
+ 
++def test_data_option_remains_available_as_long_flag(data_file: Path) -> None:
++    result = run_cli(
++        ["--data", str(data_file), "add", "Global data option", "-d", "Description"],
++        check=True,
++    )
++
++    assert result.returncode == 0
++    assert read_tasks(data_file)[0]["description"] == "Description"
++
++
+ def test_add_assigns_unique_ids(data_file: Path) -> None:
+     create_task(data_file, "First")
+     create_task(data_file, "Second")
+@@ -591,6 +601,64 @@
+         for task in tasks
+     )
+ 
++
++def test_import_merges_by_id_and_preserves_unmatched_tasks(
++    populated: Path, tmp_path: Path
++) -> None:
++    source = tmp_path / "source.json"
++    run_cli(["export", str(source)], populated, check=True)
++    imported = json.loads(source.read_text(encoding="utf-8"))["tasks"]
++    existing = dict(imported[0])
++    existing["title"] = "Stale title"
++    unrelated = dict(imported[0])
++    unrelated["id"] = "unrelated-task-id"
++    unrelated["title"] = "Keep this task"
++
++    target = tmp_path / "target.json"
++    target.write_text(
++        json.dumps({"version": 1, "tasks": [existing, unrelated]}),
++        encoding="utf-8",
++    )
++
++    result = run_cli(["import", str(source)], target, check=True)
++
++    tasks = read_tasks(target)
++    by_id = {task["id"]: task for task in tasks}
++    assert len(tasks) == 4
++    assert by_id[existing["id"]]["title"] == imported[0]["title"]
++    assert by_id["unrelated-task-id"]["title"] == "Keep this task"
++    assert "2 added, 1 updated" in result.stdout
++
++
++def test_import_replace_discards_existing_tasks(
++    populated: Path, tmp_path: Path
++) -> None:
++    source = tmp_path / "source.json"
++    run_cli(["export", str(source)], populated, check=True)
++    target = tmp_path / "target.json"
++    target.write_text(
++        json.dumps({
++            "version": 1,
++            "tasks": [{
++                "id": "old-task",
++                "title": "Remove me",
++                "description": "",
++                "priority": "Low",
++                "status": "Pending",
++            }],
++        }),
++        encoding="utf-8",
++    )
++
++    run_cli(["import", "--replace", str(source)], target, check=True)
++
++    tasks = read_tasks(target)
++    assert {task["title"] for task in tasks} == {
++        "Write docs", "Fix login bug", "Archive old notes"
++    }
++    assert all(task["id"] != "old-task" for task in tasks)
++
++
+ def test_import_missing_file_fails(
+     data_file: Path, tmp_path: Path
+ ) -> None:
+--- a/tests/test_storage.py
++++ b/tests/test_storage.py
+@@ -243,7 +243,22 @@
+ 
+ 
+-def test_load_tasks_rejects_versioned_transfer_envelope(tmp_path: Path) -> None:
+-    target = tmp_path / "tasks.json"
+-    target.write_text(json.dumps({"version": 1, "tasks": []}), encoding="utf-8")
+-    with pytest.raises(ValueError):
+-        load_tasks(target)
++def test_load_tasks_accepts_versioned_data_envelope(tmp_path: Path) -> None:
++    target = tmp_path / "tasks.json"
++    expected = _make_task("t-versioned", "Versioned task")
++    target.write_text(
++        json.dumps({"version": 1, "tasks": [expected.to_dict()]}),
++        encoding="utf-8",
++    )
++
++    loaded = load_tasks(target)
++
++    assert [task.to_dict() for task in loaded] == [expected.to_dict()]
++
++
++def test_load_tasks_rejects_unsupported_envelope_version(tmp_path: Path) -> None:
++    target = tmp_path / "tasks.json"
++    target.write_text(
++        json.dumps({"version": 2, "tasks": []}), encoding="utf-8"
++    )
++    with pytest.raises(ValueError, match="unsupported or missing version"):
++        load_tasks(target)

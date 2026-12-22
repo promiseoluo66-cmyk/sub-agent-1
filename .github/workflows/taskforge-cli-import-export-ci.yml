@@ -1,0 +1,52 @@
+name: TaskForge CLI import/export regression CI
+
+on:
+  pull_request:
+    paths:
+      - "patches/taskforge-cli-import-fix.patch"
+      - ".github/workflows/taskforge-cli-import-export-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  taskforge-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out patch and CI definition
+        uses: actions/checkout@v4
+
+      - name: Restore verified TaskForge source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: taskforge-25-step-acceptance-001-original-workspace
+          repository: ${{ github.repository }}
+          run-id: 51189636012
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/taskforge-workspace
+
+      - name: Apply reviewed patch
+        working-directory: ${{ runner.temp }}/taskforge-workspace
+        run: |
+          patch --batch --forward -p1 < "${{ github.workspace }}/patches/taskforge-cli-import-fix.patch"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install TaskForge and test dependencies
+        working-directory: ${{ runner.temp }}/taskforge-workspace
+        run: |
+          python -m pip install --disable-pip-version-check --no-input --timeout 30 --retries 2 -e ".[dev]"
+
+      - name: Compile source
+        working-directory: ${{ runner.temp }}/taskforge-workspace
+        run: python -m compileall -q src
+
+      - name: Run complete TaskForge test suite
+        working-directory: ${{ runner.temp }}/taskforge-workspace
+        run: python -m pytest -q
