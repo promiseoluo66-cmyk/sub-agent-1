@@ -15,7 +15,10 @@ from pathlib import Path
 
 DEFAULT_MANIFEST = ".agent/verification.json"
 MAX_COMMANDS = 20
-MAX_TIMEOUT_SECONDS = 300
+# A single verification command may need up to 15 minutes (TaskForge's
+# generated full-suite check uses 900 seconds). The worker's monotonic
+# deadline still caps the effective runtime when less time remains.
+MAX_TIMEOUT_SECONDS = 900
 
 
 class VerificationError(ValueError):

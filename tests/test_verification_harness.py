@@ -52,6 +52,30 @@ class VerificationHarnessTests(unittest.TestCase):
         self.assertEqual(report["status"], "passed")
         self.assertEqual(report["results"][0]["status"], "passed")
 
+    def test_accepts_900_second_timeout(self):
+        self.write_manifest({"schema_version": 1, "checks": [{
+            "argv": [sys.executable, "-c", "print('within-timeout-cap')"],
+            "timeout_seconds": 900
+        }]})
+        report = run_verification(self.root)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["results"][0]["status"], "passed")
+
+    def test_rejects_timeout_outside_1_to_900_seconds(self):
+        for timeout in (0, 901, True):
+            with self.subTest(timeout=timeout):
+                self.write_manifest({"schema_version": 1, "checks": [{
+                    "argv": [sys.executable, "-c", "print('must-not-run')"],
+                    "timeout_seconds": timeout
+                }]})
+                report = run_verification(self.root)
+                self.assertEqual(report["status"], "failed")
+                self.assertEqual(report["results"][0]["name"], "harness")
+                self.assertIn(
+                    "check_1.timeout_seconds must be between 1 and 900",
+                    report["results"][0]["failures"][0]
+                )
+
     def test_rejects_parent_traversal_and_credentials(self):
         self.write_manifest({"schema_version": 1, "checks": [{
             "argv": [sys.executable, "-c", "print(1)"], "cwd": "../"
