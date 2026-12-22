@@ -69,6 +69,32 @@ class PlannerResilienceTests(unittest.TestCase):
         self.assertEqual(builder_output_token_limit(2, "length"), 12288)
         self.assertEqual(builder_output_token_limit(3, "length"), 8192)
 
+    def test_synthetic_200_line_builder_file_is_written_completely(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from builder_output import write_builder_response
+
+        content = "\n".join(f"VALUE_{index} = {index}" for index in range(200)) + "\n"
+        response = json.dumps({"path": "generated/large_fixture.py", "content": content})
+        with tempfile.TemporaryDirectory() as directory:
+            written = write_builder_response(response, "stop", "generated/large_fixture.py", directory)
+            saved = (Path(directory) / written).read_text(encoding="utf-8")
+            self.assertEqual(saved, content)
+            self.assertEqual(len(saved.splitlines()), 200)
+            compile(saved, written, "exec")
+
+    def test_truncated_builder_response_never_writes_target_file(self):
+        import tempfile
+        from pathlib import Path
+        from builder_output import BuilderOutputTooLarge, write_builder_response
+
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "generated" / "partial.py"
+            with self.assertRaises(BuilderOutputTooLarge):
+                write_builder_response('{"path":"generated/partial.py","content":"x=1', "length", "generated/partial.py", directory)
+            self.assertFalse(target.exists())
+
     def test_builder_retries_length_and_invalid_json_responses(self):
         self.assertTrue(
             builder_error_is_retryable(
