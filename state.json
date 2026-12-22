@@ -18,7 +18,7 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T19:46:58.897775Z",
+  "last_updated": "2026-12-22T19:47:00.438474Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 209141,
@@ -50,7 +50,7 @@
     "history_events_included": 0
   },
   "coherence_report": null,
-  "active_runtime_seconds": 1211.642,
+  "active_runtime_seconds": 1213.183,
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
     {
@@ -582,10 +582,12 @@
       "depends_on": [],
       "attempts": 1,
       "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "running",
+      "last_error": "Builder failed after 1 attempt(s): ValueError: Builder response was truncated at max_tokens=8192 (finish_reason=length)",
+      "status": "retrying",
       "attempt_started_at": "2026-12-22T19:46:07.139739Z",
-      "started_at": "2026-12-22T19:46:07.139739Z"
+      "started_at": "2026-12-22T19:46:07.139739Z",
+      "duration_seconds": 53.298,
+      "attempt_completed_at": "2026-12-22T19:47:00.437661Z"
     },
     {
       "id": "v3-9",
