@@ -78,7 +78,7 @@
  def test_add_assigns_unique_ids(data_file: Path) -> None:
      create_task(data_file, "First")
      create_task(data_file, "Second")
-@@ -585,6 +594,63 @@
+@@ -585,6 +594,57 @@
          for task in tasks
      )
  
