@@ -66,6 +66,11 @@ def main() -> int:
              "--no-input", "--timeout", "30", "--retries", "2", "-e", ".[dev]"], cwd=source_root)
         run([sys.executable, "-m", "compileall", "-q", "src", "tests"], cwd=source_root)
         run([sys.executable, "-m", "pytest", "-q"], cwd=source_root)
+        # Editable installs may create local package metadata; never publish runner-generated files.
+        for metadata_dir in source_root.glob("*.egg-info"):
+            if metadata_dir.is_dir() and not metadata_dir.is_symlink():
+                import shutil
+                shutil.rmtree(metadata_dir)
         expected_snapshot = workspace.local_snapshot()
 
         if args.mode == "validate":
