@@ -73,18 +73,33 @@ def detect_manifests(root: str | Path) -> dict[str, bool]:
     }
 
 
-def _python_extras(root: Path) -> bool:
+def _python_project_dependencies(root: Path) -> list[str]:
+    """Return declared runtime and test dependencies without installing the project.
+
+    Installing a local project invokes the build backend in the project tree and
+    can create egg-info/build files there. The worker provisions dependencies
+    only; source imports are supplied through PYTHONPATH.
+    """
     path = root / "pyproject.toml"
     if not path.is_file():
-        return False
+        return []
     try:
         import tomllib
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return False
-    optional = data.get("project", {}).get("optional-dependencies", {})
-    return isinstance(optional, dict) and "test" in optional
-
+        return []
+    project = data.get("project", {})
+    if not isinstance(project, dict):
+        return []
+    dependencies = project.get("dependencies", [])
+    if not isinstance(dependencies, list):
+        dependencies = []
+    optional = project.get("optional-dependencies", {})
+    test_dependencies = optional.get("test", []) if isinstance(optional, dict) else []
+    if not isinstance(test_dependencies, list):
+        test_dependencies = []
+    return [item for item in (*dependencies, *test_dependencies)
+            if isinstance(item, str) and item.strip()]
 
 def provision_declared(root: str | Path, timeout: int = 600) -> dict:
     """Install only dependencies declared by project manifests, before verification."""
@@ -97,10 +112,11 @@ def provision_declared(root: str | Path, timeout: int = 600) -> dict:
             venv.EnvBuilder(with_pip=True, clear=False).create(venv_dir)
         python = venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         if found["pyproject"]:
-            target = ".[test]" if _python_extras(root) else "."
-            _run([str(python), "-m", "pip", "install", "--disable-pip-version-check",
-                  "--no-input", "--only-binary=:all:", "-e", target], root, timeout)
-            report["installed"].append("pyproject")
+            declared = _python_project_dependencies(root)
+            if declared:
+                _run([str(python), "-m", "pip", "install", "--disable-pip-version-check",
+                      "--no-input", "--only-binary=:all:", *declared], root, timeout)
+            report["installed"].append("pyproject dependencies")
         if found["requirements"]:
             _run([str(python), "-m", "pip", "install", "--disable-pip-version-check",
                   "--no-input", "--only-binary=:all:", "-r", "requirements.txt"], root, timeout)
@@ -126,7 +142,15 @@ def verification_environment(root: str | Path) -> dict[str, str]:
         prepend.append(str(python))
     if node_bin.is_dir():
         prepend.append(str(node_bin))
-    return _safe_env(root, Path(os.pathsep.join(prepend)) if prepend else None)
+    env = _safe_env(root, Path(os.pathsep.join(prepend)) if prepend else None)
+    # src-layout projects must be importable without installing the project itself.
+    source_dir = root / "src"
+    if source_dir.is_dir():
+        existing = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = os.pathsep.join(
+            item for item in (str(source_dir), existing) if item
+        )
+    return env
 
 
 def missing_dependency(output: str) -> tuple[str, str] | None:

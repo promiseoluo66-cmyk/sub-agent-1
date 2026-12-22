@@ -20,6 +20,7 @@ class DependencyProvisioningTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_declared_pyproject_test_extra_is_installed_before_verification(self):
+        (self.root / "src").mkdir()
         (self.root / "pyproject.toml").write_text(
             '[build-system]\nrequires = ["setuptools"]\nbuild-backend = "setuptools.build_meta"\n'
             '[project]\nname = "sample"\nversion = "0.1.0"\n'
@@ -39,9 +40,13 @@ class DependencyProvisioningTests(unittest.TestCase):
             report = deps.provision_declared(self.root)
         self.assertEqual(report["status"], "installed")
         command = run.call_args.args[0]
-        self.assertIn("-e", command)
-        self.assertIn(".[test]", command)
+        self.assertIn("pytest", command)
+        self.assertNotIn("-e", command)
+        self.assertNotIn(".", command[command.index("install") + 1:])
+        self.assertFalse((self.root / "src" / "sample.egg-info").exists())
         self.assertTrue(Path(report["python"]).is_file())
+        env = deps.verification_environment(self.root)
+        self.assertIn(str(self.root / "src"), env["PYTHONPATH"])
         self.assertTrue(Path(report["python_bin"]).is_dir())
         verification = subprocess.run(
             [report["python"], "-c", "import pytest; print('pytest-ready')"],
