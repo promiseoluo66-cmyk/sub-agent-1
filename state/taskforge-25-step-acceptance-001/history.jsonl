@@ -34,3 +34,4 @@
 {"attempt": 1, "duration_seconds": 110.9068, "event": "done", "event_id": "9430f04a6293b0e71d8346da53b162cb4dece34be52fe8e73782ed1145dd09c2", "step": "v3-8", "ts": "2026-12-22T20:08:51.811803Z"}
 {"attempt": 1, "duration_seconds": 157.472712, "event": "done", "event_id": "8d34a0589fd538fa5d54dcfc2341242637ae1e7e7a765ccd835d4b73adb2993a", "step": "v3-9", "ts": "2026-12-22T20:11:30.623569Z"}
 {"attempt": 1, "duration_seconds": 37.398913, "event": "done", "event_id": "9d7f65d11bc9183f1e4e580a114c17fe6921b62c9a7b52ec93f51afb1caf140b", "step": "v3-11", "ts": "2026-12-22T20:12:09.713537Z"}
+{"errors": 1, "event": "coherence_check", "event_id": "e5918e9d952842db10eb54aa630b6ffd7e88ef9cf006250bc21202da80004e4d", "finding_codes": ["UNRESOLVED_MARKER"], "passed": false, "ts": "2026-12-22T20:12:11.262934Z", "warnings": 0}

@@ -1,7 +1,7 @@
 {
   "project_id": "taskforge-25-step-acceptance-001",
   "goal": "Build TaskForge, a complete Python command-line task manager.  Requirements:  1. Create, view, update and delete tasks. 2. Support Low, Medium and High priorities. 3. Support Pending, In Progress and Completed statuses. 4. Search and filter tasks. 5. Persist data using JSON. 6. Implement backup and recovery. 7. Implement import and export. 8. Include a complete test suite with unit and CLI tests. 9. Include pyproject.toml and clear README documentation. 10. Include \".agent/verification.json\" for automated end-to-end verification.  Acceptance criteria:  - Complete all 25 planned deliverables. - Preserve project files across worker runs using private Backblaze B2. - Demonstrate interruption recovery without losing completed work. - Demonstrate coherence checking by detecting an intentionally introduced interface defect. - Demonstrate replanning and repair without repeating completed steps. - Pass the end-to-end verification manifest. - Enforce the approved task-wide budget of 1,000,000 tokens and 60 LLM calls. - Produce a final execution report with metrics and diagnostics.  Use Python, a terminal CLI and JSON persistence. Keep the project coherent, tested and documented.",
-  "status": "in_progress",
+  "status": "blocked",
   "max_step_retries": 2,
   "relay_count": 5,
   "max_relays": 20,
@@ -18,8 +18,8 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T20:12:09.714327Z",
-  "blocked_reason": null,
+  "last_updated": "2026-12-22T20:12:11.262968Z",
+  "blocked_reason": "Coherence check failed: UNRESOLVED_MARKER",
   "token_usage": {
     "input": 237976,
     "output": 215634
@@ -47,8 +47,26 @@
     ],
     "history_events_included": 0
   },
-  "coherence_report": null,
-  "active_runtime_seconds": 1590.25,
+  "coherence_report": {
+    "schema_version": 1,
+    "passed": false,
+    "summary": {
+      "files_checked": 21,
+      "errors": 1,
+      "warnings": 0,
+      "findings": 1
+    },
+    "findings": [
+      {
+        "code": "UNRESOLVED_MARKER",
+        "severity": "error",
+        "path": "pyproject.toml",
+        "message": "Unresolved TODO/FIXME/XXX marker remains in a deliverable.",
+        "related_paths": []
+      }
+    ]
+  },
+  "active_runtime_seconds": 1591.799,
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
     {
@@ -652,14 +670,6 @@
   "history": [
     {
       "attempt": 1,
-      "duration_seconds": 11.665982,
-      "event": "done",
-      "event_id": "4bf82cad1b00b01e569b4925814a81502a1e9669caf948ae0ed14bb23d1a959a",
-      "step": 4,
-      "ts": "2026-12-21T21:31:56.509273Z"
-    },
-    {
-      "attempt": 1,
       "duration_seconds": 13.159852,
       "event": "done",
       "event_id": "1002c8919be4c3e2bef710cf492703eda1061519c73cfa72de26631828f3f458",
@@ -1049,6 +1059,16 @@
       "duration_seconds": 37.398913,
       "attempt": 1,
       "ts": "2026-12-22T20:12:09.713537Z"
+    },
+    {
+      "event": "coherence_check",
+      "passed": false,
+      "errors": 1,
+      "warnings": 0,
+      "finding_codes": [
+        "UNRESOLVED_MARKER"
+      ],
+      "ts": "2026-12-22T20:12:11.262934Z"
     }
   ]
 }
