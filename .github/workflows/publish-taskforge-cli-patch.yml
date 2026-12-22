@@ -1,0 +1,49 @@
+name: Publish reviewed TaskForge CLI patch to B2
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to the existing TaskForge B2 workspace after full validation
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taskforge-cli-b2-publish
+  cancel-in-progress: false
+
+jobs:
+  publish-reviewed-patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out reviewed repository revision
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install B2 transfer dependencies
+        run: python -m pip install --disable-pip-version-check --no-input --timeout 30 --retries 2 boto3 pytest
+
+      - name: Restore, patch, test, and optionally publish
+        env:
+          B2_ACCESS_KEY_ID: ${{ secrets.B2_ACCESS_KEY_ID }}
+          B2_SECRET_ACCESS_KEY: ${{ secrets.B2_SECRET_ACCESS_KEY }}
+          B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
+          B2_BUCKET: mainboss-workspaces
+          B2_REGION: us-east-005
+          B2_PREFIX: projects
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            python scripts/publish_taskforge_cli_patch.py --mode publish
+          else
+            python scripts/publish_taskforge_cli_patch.py --mode validate
+          fi
