@@ -41,28 +41,16 @@ jobs:
             fi
           fi
           changed_files="$(git diff --name-only "$base_sha" "$GITHUB_SHA")"
-          if grep -Eq '^(patches/taskforge-contract-reconciliation\.patch|scripts/reconcile_taskforge_workspace\.py)        if: steps.taskforge_changes.outputs.changed == 'true' && hashFiles('patches/taskforge-contract-reconciliation.patch') != ''
-        run: python -m pip install --disable-pip-version-check --no-input --timeout 30 --retries 2 boto3 pytest
-      - name: Validate exact TaskForge B2 workspace reconciliation
-        if: hashFiles('patches/taskforge-contract-reconciliation.patch') != ''
-        env:
-          B2_ACCESS_KEY_ID: ${{ secrets.B2_ACCESS_KEY_ID }}
-          B2_SECRET_ACCESS_KEY: ${{ secrets.B2_SECRET_ACCESS_KEY }}
-          B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
-          B2_BUCKET: mainboss-workspaces
-          B2_REGION: us-east-005
-          B2_PREFIX: projects
-        run: python scripts/reconcile_taskforge_workspace.py --mode validate
- <<< "$changed_files"; then
+          if grep -Eq '^(patches/taskforge-contract-reconciliation\.patch|scripts/reconcile_taskforge_workspace\.py)$' <<< "$changed_files"; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Install TaskForge validation dependencies
-        if: hashFiles('patches/taskforge-contract-reconciliation.patch') != ''
+        if: steps.taskforge_changes.outputs.changed == 'true' && hashFiles('patches/taskforge-contract-reconciliation.patch') != ''
         run: python -m pip install --disable-pip-version-check --no-input --timeout 30 --retries 2 boto3 pytest
       - name: Validate exact TaskForge B2 workspace reconciliation
-        if: hashFiles('patches/taskforge-contract-reconciliation.patch') != ''
+        if: steps.taskforge_changes.outputs.changed == 'true' && hashFiles('patches/taskforge-contract-reconciliation.patch') != ''
         env:
           B2_ACCESS_KEY_ID: ${{ secrets.B2_ACCESS_KEY_ID }}
           B2_SECRET_ACCESS_KEY: ${{ secrets.B2_SECRET_ACCESS_KEY }}
