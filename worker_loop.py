@@ -696,6 +696,11 @@ def builder(state, step, max_attempts=2, root=None):
                 f"retryable={retryable} error={safe_response_excerpt(last_error, 900)}"
             )
             headers = getattr(error_response, "headers", {}) if error_response is not None else {}
+            if finish_reason == "length" and attempt >= 2:
+                raise BuilderOutputTooLarge(
+                    f"blocked: output_too_large after retry; "
+                    f"builder_truncated: max_tokens={max_tokens}"
+                ) from exc
             if attempt >= max_attempts or not retryable:
                 break
             delay = retry_delay_seconds(headers, attempt)
