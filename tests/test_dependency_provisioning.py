@@ -20,6 +20,7 @@ class DependencyProvisioningTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_declared_pyproject_test_extra_is_installed_before_verification(self):
+        (self.root / "src").mkdir()
         (self.root / "pyproject.toml").write_text(
             '[build-system]\nrequires = ["setuptools"]\nbuild-backend = "setuptools.build_meta"\n'
             '[project]\nname = "sample"\nversion = "0.1.0"\n'
