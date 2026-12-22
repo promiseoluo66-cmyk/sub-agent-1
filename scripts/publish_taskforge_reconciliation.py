@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import gzip
 import hashlib
 import os
@@ -11,7 +12,7 @@ from pathlib import Path
 from b2_workspace import B2Workspace
 
 PROJECT_ID = "taskforge-25-step-acceptance-001"
-PATCH_PATH = Path(".reconciliation/taskforge-reconciliation.patch.gz")
+PATCH_PATH = Path(".reconciliation/taskforge-reconciliation.patch.gz.b64")
 PATCH_SHA256 = "f7bd8b5c75ed062f37bafe55ecb9a24754a117945e7b86e735092c6bc483afd7"
 BASELINE = {
     "pyproject.toml": "820726cdaa526adc363a8e38a47a1c8d7bb4eda60f5b5559d65f5db83391b926",
@@ -52,7 +53,7 @@ def snapshot(root: Path) -> dict[str, str]:
 
 def main() -> None:
     patch_path = Path(os.environ["GITHUB_WORKSPACE"]) / PATCH_PATH
-    patch_bytes = patch_path.read_bytes()
+    patch_bytes = base64.b64decode(patch_path.read_text(encoding="ascii"), validate=True)
     if hashlib.sha256(patch_bytes).hexdigest() != PATCH_SHA256:
         raise SystemExit("Reconciliation patch SHA-256 mismatch")
     patch_text = gzip.decompress(patch_bytes).decode("utf-8")
