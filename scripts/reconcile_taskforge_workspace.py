@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate or publish the tested TaskForge contract reconciliation to B2."""
+# The compressed patch is stored as a binary Git blob; decode it before applying.
 from __future__ import annotations
 import argparse
 import gzip
