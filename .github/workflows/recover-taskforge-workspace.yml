@@ -63,7 +63,7 @@ jobs:
               raise SystemExit("Workspace recovery failed: " + message)
 
           def safe_path(value):
-              if not isinstance(value, str) or not value or "\\x00" in value or "\\\\" in value:
+              if not isinstance(value, str) or not value or "\x00" in value or "\\" in value:
                   fail("manifest contains an invalid relative path")
               pure = PurePosixPath(value)
               if pure.is_absolute() or any(part in ("", ".", "..") for part in value.split("/")):
