@@ -36,8 +36,8 @@ def planner_error_is_retryable(
 
 # Builder responses wrap complete files in JSON, so they need the same bounded
 # recovery policy as Planner responses. Expand only after an explicit length stop.
-BUILDER_MAX_OUTPUT_TOKENS = 8192
-BUILDER_RETRY_MAX_OUTPUT_TOKENS = 12288
+BUILDER_MAX_OUTPUT_TOKENS = 32768
+BUILDER_RETRY_MAX_OUTPUT_TOKENS = 65536
 
 
 def builder_output_token_limit(attempt, previous_finish_reason=None):
