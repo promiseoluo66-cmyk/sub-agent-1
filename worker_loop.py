@@ -27,6 +27,7 @@ from planner_resilience import (
     planner_response_is_empty,
 )
 from runtime_budget import configure_deadline, remaining_timeout, remaining_seconds, RuntimeBudgetExpired
+from task_runtime_budget import account_active_runtime, task_runtime_exceeded
 from worker_preflight import (
     parse_max_run_seconds,
     resolve_max_steps_per_run,
@@ -47,6 +48,7 @@ EVENT = os.environ.get("EVENT", "manual")
 STATE_PATH = "state.json"
 WORKSPACE_ROOT = Path.cwd()
 PROJECT_WORKSPACE = None
+_last_accounted_monotonic = None
 
 
 def initialize_workspace(state, deadline=None):
@@ -197,6 +199,13 @@ def state_checkpoint_label():
 
 
 def save_state(state, include_paths=None):
+    global _last_accounted_monotonic
+    current_monotonic = time.monotonic()
+    if _last_accounted_monotonic is not None:
+        account_active_runtime(
+            state, max(0.0, current_monotonic - _last_accounted_monotonic)
+        )
+    _last_accounted_monotonic = current_monotonic
     state["last_updated"] = now()
     state["history"] = state.get("history", [])[-30:]
     task_directory = save_partitioned_state(state, ".")
@@ -741,6 +750,8 @@ def checkpoint_for_continuation(state, reason, event_name):
 
 
 def main():
+    global _last_accounted_monotonic
+    _last_accounted_monotonic = time.monotonic()
     max_run_seconds = parse_max_run_seconds(os.environ.get("MAX_RUN_SECONDS"))
     configure_deadline(max_run_seconds, reserve_seconds=300)
     run_deadline = time.monotonic() + max_run_seconds - 300
@@ -879,7 +890,6 @@ def main():
             emit_report(state)
             return
 
-    started = parse_time(state["started_at"])
     max_hours = float(state.get("max_total_hours", 12))
     steps_this_run = 0
 
@@ -901,7 +911,11 @@ def main():
             state.setdefault("history", []).append({"event": "run_wallclock_checkpoint", "steps_this_run": steps_this_run, "ts": now()})
             save_state(state)
             break
-        if (datetime.datetime.now(datetime.timezone.utc) - started).total_seconds() / 3600 > max_hours:
+        uncheckpointed_runtime = (
+            max(0.0, time.monotonic() - _last_accounted_monotonic)
+            if _last_accounted_monotonic is not None else 0.0
+        )
+        if task_runtime_exceeded(state, uncheckpointed_runtime):
             state["status"] = "blocked"
             state["blocked_reason"] = "max_total_hours exceeded"
             save_state(state)
