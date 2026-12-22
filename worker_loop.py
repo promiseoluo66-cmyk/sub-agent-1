@@ -20,6 +20,7 @@ from dependency_provisioning import (
 )
 from observability import emit_event, write_task_artifacts
 from b2_workspace import B2Workspace, WorkspaceError, is_reserved_workspace_path, migrate_legacy_checkout, requires_legacy_migration, validate_workspace_changes
+from builder_output import BuilderOutputTooLarge, write_builder_response
 from planner_resilience import (
     PLANNER_REASONING_EFFORT,
     planner_error_is_retryable,
@@ -573,6 +574,11 @@ def planner(state, max_attempts=2, root=None):
             )
 
             headers = getattr(error_response, "headers", {}) if error_response is not None else {}
+            if finish_reason == "length" and attempt >= 2:
+                raise BuilderOutputTooLarge(
+                    f"blocked: output_too_large after retry; "
+                    f"builder_truncated: max_tokens={max_tokens}"
+                ) from exc
             if attempt >= max_attempts or not retryable:
                 break
             delay = retry_delay_seconds(headers, attempt)
@@ -640,47 +646,20 @@ def builder(state, step, max_attempts=2, root=None):
                     f"Builder returned empty content (finish_reason={finish_reason})"
                 )
             if finish_reason == "length":
+                print(f"builder_truncated: max_tokens={max_tokens}")
+                emit_event(
+                    "builder_truncated", state.get("task_id"),
+                    step_id=str(step.get("id")), attempt=attempt,
+                    max_tokens=max_tokens,
+                )
                 raise ValueError(
                     f"Builder response was truncated at max_tokens={max_tokens} "
                     f"(finish_reason=length)"
                 )
 
-            try:
-                data = json.loads(extract_json(out, max_chars=100000))
-            except (json.JSONDecodeError, TypeError, ValueError) as exc:
-                invalid_json_response = True
-                raise ValueError(
-                    f"Builder returned invalid or incomplete JSON "
-                    f"(finish_reason={finish_reason}): {exc}; "
-                    f"response_chars={len(out)}; excerpt={safe_response_excerpt(out, 500)!r}"
-                ) from exc
-
-            if not isinstance(data, dict):
-                raise ValueError("Builder response JSON root must be an object")
-            expected = safe_target_path(step.get("target_file"), root)
-            path = safe_target_path(data.get("path"), root)
-            if path != expected:
-                raise ValueError(
-                    f"Builder path mismatch: expected {expected!r}, received {path!r}"
-                )
-            content = data.get("content")
-            if not isinstance(content, str):
-                raise ValueError("Builder content must be a string")
-            if path.endswith(".py"):
-                try:
-                    compile(content, path, "exec")
-                except SyntaxError as exc:
-                    location = (
-                        f"line {exc.lineno}, column {exc.offset}"
-                        if exc.lineno else "unknown location"
-                    )
-                    detail = exc.msg or "invalid Python syntax"
-                    raise ValueError(
-                        f"Builder generated invalid Python for {path}: "
-                        f"{detail} ({location}). Return the complete corrected file."
-                    ) from exc
-
-            atomic_write_text(path, content, root)
+            path = write_builder_response(
+                out, finish_reason, step.get("target_file"), root
+            )
             emit_event("builder_completed", state.get("task_id"), step_id=str(step.get("id")), attempt=attempt, target_file=path, response_chars=len(out))
             print(
                 f"[builder] success attempt={attempt}/{max_attempts} "
@@ -1020,6 +999,19 @@ def main():
                 state["status"] = "blocked"
                 state["blocked_reason"] = f"project workspace error: {exc}"
                 emit_event("project_workspace_failed", state.get("task_id"), error=safe_response_excerpt(exc, 500))
+                save_state(state)
+                break
+            except BuilderOutputTooLarge as exc:
+                step["status"] = "blocked"
+                step["attempt_completed_at"] = now()
+                step["last_error"] = safe_response_excerpt(exc, 1500)
+                state["status"] = "blocked"
+                state["blocked_reason"] = "output_too_large"
+                emit_event(
+                    "step_blocked_output_too_large", state.get("task_id"),
+                    step_id=str(step.get("id")),
+                    error=safe_response_excerpt(exc, 500),
+                )
                 save_state(state)
                 break
             except BudgetExceeded as exc:
