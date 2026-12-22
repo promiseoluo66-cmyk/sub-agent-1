@@ -2,6 +2,8 @@
 """Validate or publish the tested TaskForge contract reconciliation to B2."""
 from __future__ import annotations
 import argparse
+import base64
+import gzip
 import subprocess
 import sys
 import tempfile
@@ -29,8 +31,11 @@ def main() -> int:
         if restored <= 0:
             raise RuntimeError("The existing TaskForge workspace manifest is empty")
         original_manifest = workspace.manifest
-        run(["git", "apply", "--check", str(PATCH_FILE)], cwd=workspace_root)
-        run(["git", "apply", str(PATCH_FILE)], cwd=workspace_root)
+        patch_bytes = gzip.decompress(base64.b64decode(PATCH_FILE.read_text(encoding="ascii")))
+        patch_path = temp_root / "contract-reconciliation.patch"
+        patch_path.write_bytes(patch_bytes)
+        run(["git", "apply", "--check", str(patch_path)], cwd=workspace_root)
+        run(["git", "apply", str(patch_path)], cwd=workspace_root)
         run([sys.executable, "-m", "compileall", "-q", "src", "tests"], cwd=workspace_root)
         run([sys.executable, "-m", "pytest", "-q"], cwd=workspace_root)
         if args.mode == "validate":
