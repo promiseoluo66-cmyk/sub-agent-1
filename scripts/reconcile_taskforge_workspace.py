@@ -34,8 +34,8 @@ def main() -> int:
         patch_bytes = gzip.decompress(base64.b64decode(PATCH_FILE.read_text(encoding="ascii")))
         patch_path = temp_root / "contract-reconciliation.patch"
         patch_path.write_bytes(patch_bytes)
-        run(["git", "apply", "--check", str(patch_path)], cwd=workspace_root)
-        run(["git", "apply", str(patch_path)], cwd=workspace_root)
+        run(["patch", "--dry-run", "--batch", "--forward", "-p1", "-i", str(patch_path)], cwd=workspace_root)
+        run(["patch", "--batch", "--forward", "-p1", "-i", str(patch_path)], cwd=workspace_root)
         run([sys.executable, "-m", "compileall", "-q", "src", "tests"], cwd=workspace_root)
         run([sys.executable, "-m", "pytest", "-q"], cwd=workspace_root)
         if args.mode == "validate":
