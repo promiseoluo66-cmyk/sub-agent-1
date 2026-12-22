@@ -1,0 +1,35 @@
+name: Publish verified TaskForge workspace reconciliation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taskforge-workspace-reconciliation
+  cancel-in-progress: false
+
+jobs:
+  validate-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out reconciliation branch
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install validation and B2 dependencies
+        run: python -m pip install --disable-pip-version-check --no-input --timeout 30 --retries 2 pytest boto3
+      - name: Validate baseline, apply tested patch, run full suite, and publish B2 workspace
+        env:
+          B2_ACCESS_KEY_ID: ${{ secrets.B2_ACCESS_KEY_ID }}
+          B2_SECRET_ACCESS_KEY: ${{ secrets.B2_SECRET_ACCESS_KEY }}
+          B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
+          B2_BUCKET: mainboss-workspaces
+          B2_REGION: us-east-005
+          B2_PREFIX: projects
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: python scripts/publish_taskforge_reconciliation.py
