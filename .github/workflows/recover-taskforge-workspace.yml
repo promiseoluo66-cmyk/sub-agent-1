@@ -1,0 +1,208 @@
+name: Recover TaskForge project workspace
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recover-workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install read-only B2 client
+        run: python -m pip install --disable-pip-version-check --no-input --timeout 30 --retries 2 boto3
+
+      - name: Restore and verify the exact TaskForge workspace
+        env:
+          B2_ACCESS_KEY_ID: ${{ secrets.B2_ACCESS_KEY_ID }}
+          B2_SECRET_ACCESS_KEY: ${{ secrets.B2_SECRET_ACCESS_KEY }}
+          B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
+          B2_BUCKET: mainboss-workspaces
+          B2_REGION: us-east-005
+          B2_PREFIX: projects
+          PROJECT_ID: taskforge-25-step-acceptance-001
+          RESTORE_ROOT: ${{ runner.temp }}/taskforge-25-step-acceptance-001-workspace
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import shutil
+          from pathlib import Path, PurePosixPath
+          from urllib.parse import urlparse
+
+          import boto3
+          from botocore.config import Config
+
+          MAX_MANIFEST_BYTES = 5 * 1024 * 1024
+          MAX_FILE_BYTES = 25 * 1024 * 1024
+          MAX_TOTAL_BYTES = 250 * 1024 * 1024
+          MAX_FILES = 10_000
+          EXCLUDED_PARTS = {
+              ".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".venv",
+              "venv", "node_modules", ".next", "dist", "build", ".cache",
+              ".turbo", "coverage", ".terraform", ".aws", ".ssh", ".gnupg",
+          }
+          SENSITIVE_NAMES = {
+              ".env", ".env.local", ".env.production", ".envrc", ".npmrc",
+              ".pypirc", ".netrc", "credentials.json", "secrets.json",
+              "id_rsa", "id_ed25519",
+          }
+          SAFE_ENV_TEMPLATES = {".env.example", ".env.sample", ".env.template"}
+          SENSITIVE_SUFFIXES = {".pem", ".key", ".p12", ".pfx"}
+
+          def fail(message):
+              raise SystemExit("Workspace recovery failed: " + message)
+
+          def safe_path(value):
+              if not isinstance(value, str) or not value or "\x00" in value or "\\" in value:
+                  fail("manifest contains an invalid relative path")
+              pure = PurePosixPath(value)
+              if pure.is_absolute() or any(part in ("", ".", "..") for part in value.split("/")):
+                  fail("manifest contains an unsafe relative path")
+              if re.match(r"^[A-Za-z]:", value):
+                  fail("manifest contains a drive-qualified path")
+              name = pure.name.lower()
+              if any(part in EXCLUDED_PARTS for part in pure.parts):
+                  fail("manifest contains a reserved runtime/cache path")
+              if (
+                  name in SENSITIVE_NAMES
+                  or name.startswith(("credentials.", "secrets."))
+                  or (name.startswith(".env.") and name not in SAFE_ENV_TEMPLATES)
+                  or PurePosixPath(name).suffix in SENSITIVE_SUFFIXES
+              ):
+                  fail("manifest contains a protected or sensitive path")
+              return pure.as_posix()
+
+          required = ("B2_ACCESS_KEY_ID", "B2_SECRET_ACCESS_KEY")
+          if any(not os.environ.get(name, "").strip() for name in required):
+              fail("required B2 credentials are not configured")
+
+          endpoint = os.environ["B2_ENDPOINT"]
+          parsed = urlparse(endpoint)
+          if parsed.scheme != "https" or not parsed.netloc or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+              fail("B2 endpoint configuration is invalid")
+
+          project_id = os.environ["PROJECT_ID"]
+          prefix = os.environ["B2_PREFIX"].strip("/")
+          if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", project_id):
+              fail("project ID is invalid")
+          if not prefix or any(not re.fullmatch(r"[A-Za-z0-9._-]+", part) for part in prefix.split("/")):
+              fail("B2 prefix is invalid")
+
+          bucket = os.environ["B2_BUCKET"]
+          region = os.environ["B2_REGION"]
+          workspace_prefix = f"{prefix}/{project_id}/workspace"
+          manifest_key = f"{workspace_prefix}/manifest.json"
+          objects_prefix = f"{workspace_prefix}/objects/"
+
+          client = boto3.client(
+              "s3",
+              endpoint_url=endpoint,
+              aws_access_key_id=os.environ["B2_ACCESS_KEY_ID"],
+              aws_secret_access_key=os.environ["B2_SECRET_ACCESS_KEY"],
+              region_name=region,
+              config=Config(
+                  signature_version="s3v4",
+                  connect_timeout=10,
+                  read_timeout=30,
+                  retries={"max_attempts": 2, "mode": "standard"},
+                  s3={"addressing_style": "path"},
+              ),
+          )
+
+          try:
+              response = client.get_object(Bucket=bucket, Key=manifest_key)
+              raw_manifest = response["Body"].read(MAX_MANIFEST_BYTES + 1)
+          except Exception as exc:
+              fail(f"could not read the project's exact manifest ({type(exc).__name__})")
+          if len(raw_manifest) > MAX_MANIFEST_BYTES:
+              fail("manifest exceeds the 5 MiB safety limit")
+          try:
+              manifest = json.loads(raw_manifest.decode("utf-8"))
+          except (UnicodeError, ValueError):
+              fail("manifest is not valid UTF-8 JSON")
+
+          if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
+              fail("unsupported manifest schema")
+          if manifest.get("project_id") != project_id or not isinstance(manifest.get("files"), dict):
+              fail("manifest project identity or files map is invalid")
+          entries = manifest["files"]
+          if len(entries) > MAX_FILES:
+              fail("manifest exceeds the file-count limit")
+
+          validated = {}
+          total_expected = 0
+          for raw_path, entry in entries.items():
+              path = safe_path(raw_path)
+              if path in validated or not isinstance(entry, dict):
+                  fail("manifest contains a duplicate path or invalid file entry")
+              digest = entry.get("sha256")
+              size = entry.get("size")
+              expected_key = f"{objects_prefix}{digest}" if isinstance(digest, str) else ""
+              if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+                  fail(f"invalid SHA-256 value for {path}")
+              if type(size) is not int or size < 0 or size > MAX_FILE_BYTES:
+                  fail(f"invalid file size for {path}")
+              if entry.get("key") != expected_key:
+                  fail(f"object key does not match the expected project object path for {path}")
+              total_expected += size
+              if total_expected > MAX_TOTAL_BYTES:
+                  fail("manifest exceeds the 250 MiB total-size limit")
+              validated[path] = {"key": expected_key, "sha256": digest, "size": size}
+
+          path_set = set(validated)
+          for path in path_set:
+              parent = PurePosixPath(path).parent
+              while str(parent) != ".":
+                  if str(parent) in path_set:
+                      fail("manifest contains a file/directory path conflict")
+                  parent = parent.parent
+
+          root = Path(os.environ["RESTORE_ROOT"])
+          if root.exists():
+              shutil.rmtree(root)
+          root.mkdir(parents=True, exist_ok=False)
+
+          restored_bytes = 0
+          for relative, entry in sorted(validated.items()):
+              try:
+                  response = client.get_object(Bucket=bucket, Key=entry["key"])
+                  body = response["Body"].read(MAX_FILE_BYTES + 1)
+              except Exception as exc:
+                  fail(f"could not download object for {relative} ({type(exc).__name__})")
+              if len(body) != entry["size"]:
+                  fail(f"file size verification failed for {relative}")
+              if hashlib.sha256(body).hexdigest() != entry["sha256"]:
+                  fail(f"SHA-256 verification failed for {relative}")
+
+              destination = root.joinpath(*PurePosixPath(relative).parts)
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              with destination.open("xb") as output:
+                  output.write(body)
+              restored_bytes += len(body)
+
+          if len(validated) != len(entries) or restored_bytes != total_expected:
+              fail("final restored file-count or byte-count verification failed")
+
+          print(f"Verified and restored {len(validated)} files ({restored_bytes} bytes).")
+          print("Only the exact project manifest and its referenced content objects were read.")
+          print("No B2 writes/deletes or TaskForge/checkpoint operations were performed.")
+          PY
+
+      - name: Upload verified workspace artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: taskforge-25-step-acceptance-001-original-workspace
+          path: ${{ runner.temp }}/taskforge-25-step-acceptance-001-workspace/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
