@@ -36,3 +36,5 @@
 {"attempt": 1, "duration_seconds": 37.398913, "event": "done", "event_id": "9d7f65d11bc9183f1e4e580a114c17fe6921b62c9a7b52ec93f51afb1caf140b", "step": "v3-11", "ts": "2026-12-22T20:12:09.713537Z"}
 {"errors": 1, "event": "coherence_check", "event_id": "e5918e9d952842db10eb54aa630b6ffd7e88ef9cf006250bc21202da80004e4d", "finding_codes": ["UNRESOLVED_MARKER"], "passed": false, "ts": "2026-12-22T20:12:11.262934Z", "warnings": 0}
 {"event": "blocked_task_reconciled", "event_id": "575f662b513abcb95943b95f8acfa315287ae2e434eaf2a5787b86501251f1c1", "verified_steps": [1, "v3-1", 2, "v3-2", 3, "v3-3", 4, "v3-4", 5, 6, 7, "v2-8", "v3-5", "v3-6", "v3-7", 9, "v2-9", 10, "v2-10", "v2-11", "v2-19", 20, "v3-8", "v3-9", "v3-10", "v3-11"]}
+{"errors": 0, "event": "coherence_check", "event_id": "8ba2a60a1667ade44e0b9b9b6992b9ca4287b2b5874d33c066d8506ad17ddd7f", "finding_codes": [], "passed": true, "ts": "2026-12-22T21:24:14.723324Z", "warnings": 0}
+{"event": "e2e_verification", "event_id": "8fb020ed7c3e4e00921a5e195375b424462c1dd7962ebfe03d3f5a8edadd7d43", "result_count": 1, "status": "failed", "ts": "2026-12-22T21:24:14.724569Z"}
