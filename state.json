@@ -1,7 +1,7 @@
 {
   "project_id": "taskforge-25-step-acceptance-001",
   "goal": "Build TaskForge, a complete Python command-line task manager.  Requirements:  1. Create, view, update and delete tasks. 2. Support Low, Medium and High priorities. 3. Support Pending, In Progress and Completed statuses. 4. Search and filter tasks. 5. Persist data using JSON. 6. Implement backup and recovery. 7. Implement import and export. 8. Include a complete test suite with unit and CLI tests. 9. Include pyproject.toml and clear README documentation. 10. Include \".agent/verification.json\" for automated end-to-end verification.  Acceptance criteria:  - Complete all 25 planned deliverables. - Preserve project files across worker runs using private Backblaze B2. - Demonstrate interruption recovery without losing completed work. - Demonstrate coherence checking by detecting an intentionally introduced interface defect. - Demonstrate replanning and repair without repeating completed steps. - Pass the end-to-end verification manifest. - Enforce the approved task-wide budget of 1,000,000 tokens and 60 LLM calls. - Produce a final execution report with metrics and diagnostics.  Use Python, a terminal CLI and JSON persistence. Keep the project coherent, tested and documented.",
-  "status": "blocked",
+  "status": "in_progress",
   "max_step_retries": 2,
   "relay_count": 5,
   "max_relays": 20,
@@ -18,8 +18,8 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T19:47:59.177146Z",
-  "blocked_reason": "step v3-8 failed: Builder failed after 1 attempt(s): ValueError: Builder response was truncated at max_tokens=8192 (finish_reason=length)",
+  "last_updated": "2026-12-22T20:06:59.514785Z",
+  "blocked_reason": null,
   "token_usage": {
     "input": 218014,
     "output": 172829
@@ -50,7 +50,7 @@
     "history_events_included": 0
   },
   "coherence_report": null,
-  "active_runtime_seconds": 1271.921,
+  "active_runtime_seconds": 1280.051,
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
     {
@@ -580,10 +580,10 @@
       "target_file": "tests/test_cli.py",
       "verify": "python -m py_compile tests/test_cli.py",
       "depends_on": [],
-      "attempts": 2,
+      "attempts": 0,
       "done": false,
-      "last_error": "Builder failed after 1 attempt(s): ValueError: Builder response was truncated at max_tokens=8192 (finish_reason=length)",
-      "status": "failed",
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending",
       "attempt_started_at": "2026-12-22T19:47:01.926313Z",
       "started_at": "2026-12-22T19:46:07.139739Z",
       "duration_seconds": 109.312,
@@ -607,9 +607,10 @@
       "verify": "python -c \"import pathlib; assert 'TaskForge' in pathlib.Path('README.md').read_text() and len(pathlib.Path('README.md').read_text()) > 200\"",
       "depends_on": [],
       "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "done": true,
+      "last_error": null,
+      "status": "completed",
+      "completed_at": "2026-12-22T20:06:59.513688Z"
     },
     {
       "id": "v3-11",
@@ -993,6 +994,14 @@
       ]
     },
     {
+      "attempt": 1,
+      "duration_seconds": 26.628969,
+      "event": "done",
+      "event_id": "8b38f4c1ac529ea9e54f30e819635dad0e756996278b31d11e5e2cca6e964921",
+      "step": 20,
+      "ts": "2026-12-22T19:46:05.749387Z"
+    },
+    {
       "event": "blocked_task_reconciled",
       "verified_steps": [
         1,
@@ -1015,15 +1024,10 @@
         10,
         "v2-10",
         "v2-11",
-        "v2-19"
+        "v2-19",
+        20,
+        "v3-10"
       ]
-    },
-    {
-      "step": 20,
-      "event": "done",
-      "duration_seconds": 26.628969,
-      "attempt": 1,
-      "ts": "2026-12-22T19:46:05.749387Z"
     }
   ]
 }

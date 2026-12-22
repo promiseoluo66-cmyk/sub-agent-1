@@ -373,10 +373,10 @@
     },
     {
       "id": "v3-8",
-      "attempts": 2,
+      "attempts": 0,
       "done": false,
-      "last_error": "Builder failed after 1 attempt(s): ValueError: Builder response was truncated at max_tokens=8192 (finish_reason=length)",
-      "status": "failed",
+      "last_error": "deliverable missing during blocked-task recovery",
+      "status": "pending",
       "attempt_started_at": "2026-12-22T19:47:01.926313Z",
       "started_at": "2026-12-22T19:46:07.139739Z",
       "duration_seconds": 109.312,
@@ -392,9 +392,10 @@
     {
       "id": "v3-10",
       "attempts": 0,
-      "done": false,
-      "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "done": true,
+      "last_error": null,
+      "status": "completed",
+      "completed_at": "2026-12-22T20:06:59.513688Z"
     },
     {
       "id": "v3-11",
