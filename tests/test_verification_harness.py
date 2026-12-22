@@ -37,6 +37,21 @@ class VerificationHarnessTests(unittest.TestCase):
         self.assertEqual(report["status"], "passed")
         self.assertEqual(report["results"][0]["status"], "passed")
 
+    def test_accepts_taskforge_legacy_command_field(self):
+        # TaskForge's generated .agent/verification.json currently emits
+        # "command", while the harness historically required "argv".
+        self.write_manifest({
+            "schema_version": 1,
+            "checks": [{
+                "name": "legacy TaskForge command",
+                "command": [sys.executable, "-c", "print('legacy-command-ok')"],
+                "stdout_contains": ["legacy-command-ok"]
+            }]
+        })
+        report = run_verification(self.root)
+        self.assertEqual(report["status"], "passed")
+        self.assertEqual(report["results"][0]["status"], "passed")
+
     def test_rejects_parent_traversal_and_credentials(self):
         self.write_manifest({"schema_version": 1, "checks": [{
             "argv": [sys.executable, "-c", "print(1)"], "cwd": "../"

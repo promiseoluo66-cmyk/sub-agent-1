@@ -74,7 +74,9 @@ def _command(spec, root, label, base_env=None):
         raise VerificationError(f"{label}.cwd does not exist")
     return {
         "name": str(spec.get("name") or label)[:120],
-        "argv": _argv(spec.get("argv"), label),
+        # TaskForge's generated manifest currently uses the legacy "command"
+        # key; accept it as an alias while keeping "argv" canonical.
+        "argv": _argv(spec["argv"] if "argv" in spec else spec.get("command"), label),
         "cwd": cwd,
         "timeout": _timeout(spec.get("timeout_seconds", 60), label),
         "env": _environment(spec.get("env"), base_env),
