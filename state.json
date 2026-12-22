@@ -11,14 +11,14 @@
   "plan_version": 3,
   "replan_count": 2,
   "max_replans": 2,
-  "total_steps_executed": 36,
+  "total_steps_executed": 37,
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 42,
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T20:11:30.624155Z",
+  "last_updated": "2026-12-22T20:11:32.315203Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 232408,
@@ -48,7 +48,7 @@
     "history_events_included": 0
   },
   "coherence_report": null,
-  "active_runtime_seconds": 1551.16,
+  "active_runtime_seconds": 1552.851,
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
     {
@@ -632,10 +632,12 @@
       "target_file": ".agent/verification.json",
       "verify": "python -m json.tool .agent/verification.json",
       "depends_on": [],
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "status": "running",
+      "attempt_started_at": "2026-12-22T20:11:32.314095Z",
+      "started_at": "2026-12-22T20:11:32.314095Z"
     }
   ],
   "verification": {},
