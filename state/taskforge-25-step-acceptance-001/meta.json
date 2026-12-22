@@ -49,5 +49,6 @@
   },
   "coherence_report": null,
   "task_id": "taskforge-25-step-acceptance-001",
-  "schema_version": 1
+  "schema_version": 1,
+  "active_runtime_seconds": 1124
 }
