@@ -60,7 +60,7 @@
      tasks: list[Task] = []
 --- a/tests/test_cli.py
 +++ b/tests/test_cli.py
-@@ -241,6 +241,15 @@
+@@ -241,6 +241,16 @@
      assert task["description"] == "Desc"
      assert task["priority"] == "Low"
  
