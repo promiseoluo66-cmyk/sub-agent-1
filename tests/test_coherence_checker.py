@@ -104,6 +104,21 @@ class CoherenceCheckerTests(unittest.TestCase):
         self.assertIn("UNRESOLVED_MARKER", codes)
         self.assertIn("NOT_IMPLEMENTED", codes)
 
+    def test_package_keyword_todo_is_not_an_unresolved_marker(self):
+        self.write("pyproject.toml", '[project]\\nname = "taskforge"\\nkeywords = ["todo", "tasks"]\\n')
+        report = check_coherence(self.state([
+            {"id": 1, "target_file": "pyproject.toml", "done": True},
+        ]), self.root)
+        self.assertTrue(report["passed"], report)
+        self.assertNotIn("UNRESOLVED_MARKER", {x["code"] for x in report["findings"]})
+
+    def test_lowercase_marker_in_comment_is_detected(self):
+        self.write("src/app.py", "# todo: finish implementation\\n")
+        report = check_coherence(self.state([
+            {"id": 1, "target_file": "src/app.py", "done": True},
+        ]), self.root)
+        self.assertIn("UNRESOLVED_MARKER", {x["code"] for x in report["findings"]})
+
     def test_missing_target_and_dependency_are_reported(self):
         report = check_coherence(self.state([
             {"id": 1, "target_file": "src/missing.py", "done": True},
