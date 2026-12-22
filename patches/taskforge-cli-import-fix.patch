@@ -64,7 +64,6 @@
      assert task["description"] == "Desc"
      assert task["priority"] == "Low"
  
-+
 +def test_data_option_remains_available_as_long_flag(data_file: Path) -> None:
 +    result = run_cli(
 +        ["--data", str(data_file), "add", "Global data option", "-d", "Description"],
