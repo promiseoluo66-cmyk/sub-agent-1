@@ -40,3 +40,5 @@
 {"event": "e2e_verification", "event_id": "8fb020ed7c3e4e00921a5e195375b424462c1dd7962ebfe03d3f5a8edadd7d43", "result_count": 1, "status": "failed", "ts": "2026-12-22T21:24:14.724569Z"}
 {"errors": 0, "event": "coherence_check", "event_id": "898815531d361fd7d6d2ab5c9bcb8ad29b9fa51b7b30bf373c6fb59cb8740998", "finding_codes": [], "passed": true, "ts": "2026-12-22T21:42:00.948741Z", "warnings": 0}
 {"event": "e2e_verification", "event_id": "03c0d4b7d00f63953c5bd77de2dad123c6b278f504f20e4d3d68bd449657c6f0", "result_count": 4, "status": "failed", "ts": "2026-12-22T21:42:04.152620Z"}
+{"errors": 0, "event": "coherence_check", "event_id": "f0b38725ff43284e11a123418ae53880dc0cffb66819dd9d96bef5d741c6b133", "finding_codes": [], "passed": true, "ts": "2026-12-22T22:19:59.645964Z", "warnings": 0}
+{"event": "e2e_verification", "event_id": "e6a876ab1ca06ebe92a0bb1d97729cc73f94890fb7338a5821c60d2f42d5a697", "result_count": 4, "status": "failed", "ts": "2026-12-22T22:20:09.074908Z"}

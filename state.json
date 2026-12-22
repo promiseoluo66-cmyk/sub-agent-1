@@ -1,7 +1,7 @@
 {
   "project_id": "taskforge-25-step-acceptance-001",
   "goal": "Build TaskForge, a complete Python command-line task manager.  Requirements:  1. Create, view, update and delete tasks. 2. Support Low, Medium and High priorities. 3. Support Pending, In Progress and Completed statuses. 4. Search and filter tasks. 5. Persist data using JSON. 6. Implement backup and recovery. 7. Implement import and export. 8. Include a complete test suite with unit and CLI tests. 9. Include pyproject.toml and clear README documentation. 10. Include \".agent/verification.json\" for automated end-to-end verification.  Acceptance criteria:  - Complete all 25 planned deliverables. - Preserve project files across worker runs using private Backblaze B2. - Demonstrate interruption recovery without losing completed work. - Demonstrate coherence checking by detecting an intentionally introduced interface defect. - Demonstrate replanning and repair without repeating completed steps. - Pass the end-to-end verification manifest. - Enforce the approved task-wide budget of 1,000,000 tokens and 60 LLM calls. - Produce a final execution report with metrics and diagnostics.  Use Python, a terminal CLI and JSON persistence. Keep the project coherent, tested and documented.",
-  "status": "in_progress",
+  "status": "blocked",
   "max_step_retries": 2,
   "relay_count": 5,
   "max_relays": 20,
@@ -18,8 +18,8 @@
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T22:19:58.246456Z",
-  "blocked_reason": null,
+  "last_updated": "2026-12-22T22:20:09.074958Z",
+  "blocked_reason": "E2E verification failed: Full pytest run: exit code 1, expected 0",
   "token_usage": {
     "input": 237976,
     "output": 215634
@@ -58,7 +58,7 @@
     },
     "findings": []
   },
-  "active_runtime_seconds": 1621.941,
+  "active_runtime_seconds": 1632.77,
   "verification_report": {
     "schema_version": 1,
     "status": "failed",
@@ -77,7 +77,7 @@
         "return_code": 0,
         "failures": [],
         "stdout_excerpt": "",
-        "stderr_excerpt": "ML table is deprecated\n  !!\n  \n          ********************************************************************************\n          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).\n  \n          By 2027-Feb-18, you need to update your project and remove deprecated calls\n          or your builds will no longer be supported.\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    corresp(dist, value, root_dir)\n  /tmp/pip-build-env-toeuuky9/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: BuildBackendWarning: License classifiers are deprecated.\n  !!\n  \n          ********************************************************************************\n          Please consider removing the following classifiers in favor of a SPDX license expression:\n  \n          License :: OSI Approved :: MIT License\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    dist._finalize_license_expression()\n  /tmp/pip-build-env-toeuuky9/overlay/lib/python3.11/site-packages/setuptools/dist.py:765: BuildBackendWarning: License classifiers are deprecated.\n  !!\n  \n          ********************************************************************************\n          Please consider removing the following classifiers in favor of a SPDX license expression:\n  \n          License :: OSI Approved :: MIT License\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    self._finalize_license_expression()\n"
+        "stderr_excerpt": "ML table is deprecated\n  !!\n  \n          ********************************************************************************\n          Please use a simple string containing a SPDX expression for `project.license`. You can also use `project.license-files`. (Both options available on setuptools>=77.0.0).\n  \n          By 2027-Feb-18, you need to update your project and remove deprecated calls\n          or your builds will no longer be supported.\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    corresp(dist, value, root_dir)\n  /tmp/pip-build-env-donm4jih/overlay/lib/python3.11/site-packages/setuptools/config/_apply_pyprojecttoml.py:61: BuildBackendWarning: License classifiers are deprecated.\n  !!\n  \n          ********************************************************************************\n          Please consider removing the following classifiers in favor of a SPDX license expression:\n  \n          License :: OSI Approved :: MIT License\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    dist._finalize_license_expression()\n  /tmp/pip-build-env-donm4jih/overlay/lib/python3.11/site-packages/setuptools/dist.py:765: BuildBackendWarning: License classifiers are deprecated.\n  !!\n  \n          ********************************************************************************\n          Please consider removing the following classifiers in favor of a SPDX license expression:\n  \n          License :: OSI Approved :: MIT License\n  \n          See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.\n          ********************************************************************************\n  \n  !!\n    self._finalize_license_expression()\n"
       },
       {
         "name": "CLI help lists all subcommands",
@@ -88,15 +88,18 @@
         "stderr_excerpt": ""
       },
       {
-        "name": "harness",
+        "name": "Full pytest run",
         "status": "failed",
+        "return_code": 1,
         "failures": [
-          "check_4.timeout_seconds must be between 1 and 300"
-        ]
+          "exit code 1, expected 0"
+        ],
+        "stdout_excerpt": "_import_round_t0/imported-csv/tasks.json: expected a JSON list'), (['import', '--format', 'csv', '--input', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\\ntaskforge: error: unrecognized arguments: --input'), (['import', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'Error: Invalid data file /tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/imported-csv/tasks.json: expected a JSON list'), (['import', '--input', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\\ntaskforge: error: unrecognized arguments: --input'), (['import', '-i', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\\ntaskforge: error: unrecognized arguments: -i'), (['import', '--file', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\\ntaskforge: error: unrecognized arguments: --file'), (['import', '--source', '/tmp/pytest-of-runner/pytest-1/test_csv_export_import_round_t0/exports/tasks-csv.csv'], 'usage: taskforge [-h] [--version] [--data DATA] COMMAND ...\\ntaskforge: error: unrecognized arguments: --source')]\n\ntests/test_end_to_end.py:306: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_cli.py::test_add_supports_short_flags - Failed: CLI exited ...\nFAILED tests/test_cli.py::test_import_json - Failed: CLI exited with code 1\nFAILED tests/test_cli.py::test_import_csv - Failed: CLI exited with code 1\nFAILED tests/test_end_to_end.py::test_json_export_import_round_trip - Asserti...\nFAILED tests/test_end_to_end.py::test_csv_export_import_round_trip - Assertio...\n5 failed, 229 passed in 7.37s\n",
+        "stderr_excerpt": ""
       }
     ],
-    "started_at": 1797975720.9491708,
-    "finished_at": 1797975724.1520634
+    "started_at": 1797977999.6464283,
+    "finished_at": 1797978009.0735924
   },
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
@@ -700,27 +703,6 @@
   "verification": {},
   "history": [
     {
-      "event": "blocked_task_reconciled",
-      "event_id": "5e206e848b1fcb368bfba0e60fbd02d6c3cc862a411173a36eb69806278aa723",
-      "verified_steps": [
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7
-      ]
-    },
-    {
-      "attempt": 1,
-      "duration_seconds": 43.806826,
-      "event": "done",
-      "event_id": "8f5d9ff13f08061ce8388c88d894cf95e00c91d45779765f1e7508d99d7d0e5b",
-      "step": "v2-8",
-      "ts": "2026-12-21T22:06:12.675656Z"
-    },
-    {
       "attempt": 2,
       "duration_seconds": 21.428997,
       "event": "done",
@@ -1094,6 +1076,20 @@
         "v3-10",
         "v3-11"
       ]
+    },
+    {
+      "event": "coherence_check",
+      "passed": true,
+      "errors": 0,
+      "warnings": 0,
+      "finding_codes": [],
+      "ts": "2026-12-22T22:19:59.645964Z"
+    },
+    {
+      "event": "e2e_verification",
+      "status": "failed",
+      "result_count": 4,
+      "ts": "2026-12-22T22:20:09.074908Z"
     }
   ]
 }
