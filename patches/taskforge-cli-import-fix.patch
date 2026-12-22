@@ -18,7 +18,7 @@
          help="Optional task description.",
 --- a/src/taskforge/storage.py
 +++ b/src/taskforge/storage.py
-@@ -23,7 +23,9 @@
+@@ -29,9 +29,10 @@
  def load_tasks(path: "str | os.PathLike[str]") -> list[Task]:
      """Load tasks from a JSON file.
  
