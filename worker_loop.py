@@ -890,7 +890,6 @@ def main():
             emit_report(state)
             return
 
-    max_hours = float(state.get("max_total_hours", 12))
     steps_this_run = 0
 
     state["steps"] = order_steps(state["steps"])
