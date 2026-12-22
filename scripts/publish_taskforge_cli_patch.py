@@ -46,8 +46,8 @@ def main() -> int:
 
         patch_file = base / "taskforge-cli-import-fix.patch"
         patch_file.write_bytes(PATCH.read_bytes())
-        run(["patch", "--dry-run", "--batch", "--forward", "-p1", "-i", str(patch_file)], cwd=source_root)
-        run(["patch", "--batch", "--forward", "-p1", "-i", str(patch_file)], cwd=source_root)
+        run(["patch", "--dry-run", "--batch", "--forward", "--no-backup-if-mismatch", "-p1", "-i", str(patch_file)], cwd=source_root)
+        run(["patch", "--batch", "--forward", "--no-backup-if-mismatch", "-p1", "-i", str(patch_file)], cwd=source_root)
 
         after_patch = workspace.local_snapshot()
         changed = {
