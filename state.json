@@ -11,14 +11,14 @@
   "plan_version": 3,
   "replan_count": 2,
   "max_replans": 2,
-  "total_steps_executed": 35,
+  "total_steps_executed": 36,
   "token_budget": 1000000,
   "max_llm_calls": 60,
   "llm_calls_used": 41,
   "reserved_tokens": 0,
   "usage_unavailable": false,
   "started_at": "2026-12-21T17:00:31.013503Z",
-  "last_updated": "2026-12-22T20:08:51.812464Z",
+  "last_updated": "2026-12-22T20:08:53.151863Z",
   "blocked_reason": null,
   "token_usage": {
     "input": 226847,
@@ -50,7 +50,7 @@
     "history_events_included": 0
   },
   "coherence_report": null,
-  "active_runtime_seconds": 1392.349,
+  "active_runtime_seconds": 1393.688,
   "task_id": "taskforge-25-step-acceptance-001",
   "steps": [
     {
@@ -601,10 +601,12 @@
       "target_file": "tests/test_end_to_end.py",
       "verify": "python -m py_compile tests/test_end_to_end.py",
       "depends_on": [],
-      "attempts": 0,
+      "attempts": 1,
       "done": false,
       "last_error": "deliverable missing during blocked-task recovery",
-      "status": "pending"
+      "status": "running",
+      "attempt_started_at": "2026-12-22T20:08:53.150805Z",
+      "started_at": "2026-12-22T20:08:53.150805Z"
     },
     {
       "id": "v3-10",
