@@ -1,0 +1,71 @@
+name: B2 task checkpoint cross-run test
+on:
+  push:
+    branches: [main]
+    paths:
+      - "b2_task_state.py"
+      - "scripts/b2_task_state_cross_run_smoke.py"
+      - ".github/workflows/b2-task-state-cross-run.yml"
+  repository_dispatch:
+    types: [b2_checkpoint_verify]
+permissions:
+  contents: read
+jobs:
+  checkpoint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install B2 client
+        run: python -m pip install --disable-pip-version-check --no-input --timeout 30 --retries 1 boto3
+      - name: Save and verify checkpoint in B2
+        env:
+          B2_ACCESS_KEY_ID: ${{ secrets.B2_ACCESS_KEY_ID }}
+          B2_SECRET_ACCESS_KEY: ${{ secrets.B2_SECRET_ACCESS_KEY }}
+          B2_ENDPOINT: https://s3.us-east-005.backblazeb2.com
+          B2_BUCKET: mainboss-workspaces
+          B2_REGION: us-east-005
+          B2_PREFIX: projects
+          PROJECT_ID: ${{ github.event.client_payload.project_id || format('checkpoint-smoke-{0}', github.run_id) }}
+          TASK_ID: ${{ github.event.client_payload.task_id || format('cross-run-{0}', github.run_id) }}
+          MODE: ${{ github.event.action == 'b2_checkpoint_verify' && 'verify' || 'save' }}
+        run: python scripts/b2_task_state_cross_run_smoke.py "$MODE"
+      - name: Trigger a separate workflow run to verify persistence
+        if: github.event_name == 'push'
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          PROJECT_ID: ${{ format('checkpoint-smoke-{0}', github.run_id) }}
+          TASK_ID: ${{ format('cross-run-{0}', github.run_id) }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          token = os.environ.get("GH_PAT", "")
+          if not token:
+              raise SystemExit("GH_PAT repository secret is required to trigger the independent verification run")
+          owner, name = os.environ["REPOSITORY"].split("/", 1)
+          request = urllib.request.Request(
+              f"https://api.github.com/repos/{owner}/{name}/dispatches",
+              data=json.dumps({
+                  "event_type": "b2_checkpoint_verify",
+                  "client_payload": {
+                      "project_id": os.environ["PROJECT_ID"],
+                      "task_id": os.environ["TASK_ID"]
+                  }
+              }).encode(),
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": "Bearer " + token,
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json"
+              },
+              method="POST"
+          )
+          with urllib.request.urlopen(request, timeout=20) as response:
+              if response.status != 204:
+                  raise SystemExit(f"repository_dispatch returned HTTP {response.status}")
+          print("PASS: requested independent verification workflow run")
+          PY
