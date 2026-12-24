@@ -41,7 +41,7 @@ jobs:
   worker:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
@@ -59,11 +59,6 @@ jobs:
           pip install --disable-pip-version-check --no-input --timeout 30 --retries 1 skeletree || true
           curl -fsSL --connect-timeout 10 --max-time 60 https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh || true
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Configure git identity
-        timeout-minutes: 2
-        run: |
-          git config user.name "agent-bot"
-          git config user.email "agent-bot@users.noreply.github.com"
       - name: Run worker
         timeout-minutes: 80
         id: worker
@@ -98,17 +93,6 @@ jobs:
           MAX_CONTEXT_SUMMARY_CHARS: ${{ github.event.client_payload.max_context_summary_chars || '6000' }}
           MAX_CONTEXT_INVENTORY_FILES: ${{ github.event.client_payload.max_context_inventory_files || '250' }}
         run: python worker_loop.py
-      - name: Commit state (always)
-        timeout-minutes: 5
-        if: always()
-        run: |
-          git config user.name "agent-bot"
-          git config user.email "agent-bot@users.noreply.github.com"
-          find . -type d -name __pycache__ -prune -exec rm -rf {} +
-          git add -- state.json state/
-          git diff --cached --quiet || git commit -m "state: $(date -u +%FT%TZ)"
-          git pull --rebase
-          git push
       - name: Upload observability bundle
         timeout-minutes: 5
         if: always()

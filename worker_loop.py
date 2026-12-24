@@ -7,6 +7,7 @@ from worker_safety import atomic_write_json, atomic_write_text, validate_relativ
 from execution_hardening import retry_delay_seconds, retryable_provider_error, run_isolated_command
 from worker_reporting import build_report_payload
 from task_state import load_current_state, load_task_state, save_partitioned_state
+from b2_task_state import B2TaskState
 from task_budgets import BudgetExceeded, build_continuation_payload, prepare_llm_call, settle_llm_call
 from context_manager import build_planner_context, build_step_context
 from coherence_checker import check_coherence
@@ -51,6 +52,7 @@ EVENT = os.environ.get("EVENT", "manual")
 STATE_PATH = "state.json"
 WORKSPACE_ROOT = Path.cwd()
 PROJECT_WORKSPACE = None
+_TASK_STATE_STORE = None
 _last_accounted_monotonic = None
 
 
@@ -167,38 +169,31 @@ def set_multiline_output(key, value):
         f.write(f"{key}<<{delimiter}\n{value}\n{delimiter}\n")
 
 
+def task_state_store():
+    global _TASK_STATE_STORE
+    if _TASK_STATE_STORE is None:
+        project_id = PROJECT_ID or TASK_ID
+        if not project_id:
+            raise RuntimeError("B2 task checkpoints require PROJECT_ID")
+        _TASK_STATE_STORE = B2TaskState.from_env(project_id)
+    return _TASK_STATE_STORE
+
+
 def load_state():
-    if EVENT == "resume_blocked":
+    store = task_state_store()
+    if EVENT in ("resume_blocked", "continue_loop"):
         if not TASK_ID:
             return None
-        return load_task_state(TASK_ID, ".", STATE_PATH)
-    return load_current_state(".", STATE_PATH)
-
-def commit_checkpoint(extra_paths=None):
-    if os.environ.get("GITHUB_ACTIONS") != "true":
-        return
-    branch = os.environ.get("GITHUB_REF_NAME", "main")
-    paths = [STATE_PATH] + list(extra_paths or [])
-    subprocess.run(["git", "add", "--", *paths], check=True)
-    staged = subprocess.run(["git", "diff", "--cached", "--quiet"])
-    if staged.returncode == 0:
-        return
-    if staged.returncode != 1:
-        raise RuntimeError("unable to inspect staged checkpoint changes")
-    subprocess.run(
-        ["git", "commit", "-m", f"checkpoint: {state_checkpoint_label()}"],
-        check=True,
-    )
-    subprocess.run(["git", "push", "origin", branch], check=True, timeout=90)
-
-
-def state_checkpoint_label():
-    try:
-        with open(STATE_PATH, encoding="utf-8") as f:
-            snapshot = json.load(f)
-        return f"{snapshot.get('task_id', 'unknown')} {snapshot.get('status', 'unknown')}"
-    except Exception:
-        return now()
+        state = store.load_task(TASK_ID)
+        if state is None:
+            # One-time compatibility path for a checkpoint created before B2 migration.
+            state = load_task_state(TASK_ID, ".", STATE_PATH)
+    else:
+        state = store.load_current()
+        if state is None:
+            # One-time compatibility path; the next successful save moves it to B2.
+            state = load_current_state(".", STATE_PATH)
+    return state
 
 
 def save_state(state, include_paths=None):
@@ -211,11 +206,12 @@ def save_state(state, include_paths=None):
     _last_accounted_monotonic = current_monotonic
     state["last_updated"] = now()
     state["history"] = state.get("history", [])[-30:]
-    task_directory = save_partitioned_state(state, ".")
+    save_partitioned_state(state, ".")
     atomic_write_json(STATE_PATH, state)
-    partition_path = task_directory.relative_to(Path.cwd()).as_posix()
-    emit_event("state_checkpoint", state.get("task_id"), status=state.get("status"), steps_done=sum(1 for item in state.get("steps", []) if item.get("done")), steps_total=len(state.get("steps", [])), history_events=len(state.get("history", [])))
-    commit_checkpoint([partition_path, "state/current.json", *(include_paths or [])])
+    # B2 is the durable checkpoint store. The immutable snapshot is uploaded first;
+    # its active pointer is written last, so readers never observe a partial snapshot.
+    task_state_store().save(state)
+    emit_event("state_checkpoint", state.get("task_id"), status=state.get("status"), steps_done=sum(1 for item in state.get("steps", []) if item.get("done")), steps_total=len(state.get("steps", [])), history_events=len(state.get("history", [])), backend="backblaze_b2")
 
 
 def fresh_state(task, task_id):

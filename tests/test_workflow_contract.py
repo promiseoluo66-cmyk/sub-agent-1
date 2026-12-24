@@ -29,7 +29,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("if state.get(\"task_id\") == TASK_ID:", Path("worker_loop.py").read_text(encoding="utf-8"))
         self.assertIn("ignoring duplicate run_task for terminal task", Path("worker_loop.py").read_text(encoding="utf-8"))
 
-    def test_project_files_use_b2_and_git_commits_only_task_state(self):
+    def test_project_files_and_private_task_checkpoints_use_b2(self):
         workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
         self.assertIn("requests openai boto3 pytest", workflow)
         self.assertIn("--timeout 30 --retries 1", workflow)
@@ -38,8 +38,17 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("B2_REGION: us-east-005", workflow)
         for secret in ("B2_ACCESS_KEY_ID", "B2_SECRET_ACCESS_KEY"):
             self.assertIn(f"{secret}: ${{{{ secrets.{secret} }}}}", workflow)
-        self.assertIn("git add -- state.json state/", workflow)
-        self.assertNotIn("git add -A", workflow)
+        self.assertNotIn("git add -- state.json state/", workflow)
+        self.assertNotIn("git push", workflow)
+        self.assertIn("contents: read", workflow)
+        self.assertIn("state.json", Path(".gitignore").read_text(encoding="utf-8"))
+        self.assertIn("state/", Path(".gitignore").read_text(encoding="utf-8"))
+        checkpoint_store = Path("b2_task_state.py").read_text(encoding="utf-8")
+        self.assertIn("def load_task(", checkpoint_store)
+        self.assertIn("def load_current(", checkpoint_store)
+        self.assertIn("def save(", checkpoint_store)
+        self.assertIn("sha256", checkpoint_store)
+        self.assertIn("task_state_store().save(state)", Path("worker_loop.py").read_text(encoding="utf-8"))
         self.assertIn("PROJECT_ID: ${{ github.event.client_payload.project_id || inputs.project_id || '' }}", workflow)
         worker = Path("worker_loop.py").read_text(encoding="utf-8")
         budgets = Path("task_budgets.py").read_text(encoding="utf-8")
