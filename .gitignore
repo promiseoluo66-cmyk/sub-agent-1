@@ -2,3 +2,7 @@ logs/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Runtime checkpoints are stored in the private Backblaze B2 bucket.
+state.json
+state/
