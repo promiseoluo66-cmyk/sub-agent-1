@@ -6,7 +6,7 @@ from worker_recovery import reconcile_blocked_state
 from worker_safety import atomic_write_json, atomic_write_text, validate_relative_target
 from execution_hardening import retry_delay_seconds, retryable_provider_error, run_isolated_command
 from worker_reporting import build_report_payload
-from task_state import load_current_state, load_task_state, save_partitioned_state
+from task_state import save_partitioned_state
 from b2_task_state import B2TaskState
 from task_budgets import BudgetExceeded, build_continuation_payload, prepare_llm_call, settle_llm_call
 from context_manager import build_planner_context, build_step_context
@@ -180,20 +180,13 @@ def task_state_store():
 
 
 def load_state():
+    """Load durable task state only from private B2; local files are never recovery sources."""
     store = task_state_store()
     if EVENT in ("resume_blocked", "continue_loop"):
         if not TASK_ID:
             return None
-        state = store.load_task(TASK_ID)
-        if state is None:
-            # One-time compatibility path for a checkpoint created before B2 migration.
-            state = load_task_state(TASK_ID, ".", STATE_PATH)
-    else:
-        state = store.load_current()
-        if state is None:
-            # One-time compatibility path; the next successful save moves it to B2.
-            state = load_current_state(".", STATE_PATH)
-    return state
+        return store.load_task(TASK_ID)
+    return store.load_current()
 
 
 def save_state(state, include_paths=None):
@@ -803,7 +796,7 @@ def main():
             save_state(state)
     elif EVENT == "continue_loop":
         if not state or not state.get("goal"):
-            raise RuntimeError("continue_loop received but no recoverable state.json exists")
+            raise RuntimeError("continue_loop received but no recoverable B2 checkpoint exists for this task")
         if not TASK_ID or TASK_ID != state.get("task_id"):
             raise RuntimeError("continue_loop task_id does not match persisted state")
         if state.get("status") in ("completed", "blocked"):
@@ -820,7 +813,7 @@ def main():
             return
     elif EVENT == "resume_blocked":
         if not state:
-            raise RuntimeError("resume_blocked received but no persisted state.json exists")
+            raise RuntimeError("resume_blocked received but no recoverable B2 checkpoint exists for this task")
         if not TASK_ID or TASK_ID != state.get("task_id"):
             raise RuntimeError("resume_blocked task_id does not match persisted state")
         if state.get("status") != "blocked":
