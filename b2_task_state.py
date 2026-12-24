@@ -6,6 +6,7 @@ only orchestration state and publishes a small pointer after a complete snapshot
 import hashlib
 import json
 import re
+import os
 from pathlib import Path
 
 from b2_workspace import B2Workspace, WorkspaceError
@@ -40,7 +41,7 @@ class B2TaskState:
         workspace = B2Workspace.from_env(
             project_id, Path.cwd() / ".b2-task-state-client-unused"
         )
-        return cls(workspace.client, workspace.bucket, project_id)
+        return cls(workspace.client, workspace.bucket, project_id, os.environ.get("B2_PREFIX", "projects"))
 
     def _task_prefix(self, task_id):
         return f"{self.root}/tasks/{_validate_id(task_id, 'task_id')}"
