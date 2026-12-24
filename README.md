@@ -1,16 +1,17 @@
 # Sub-Agent-1
 
-## Project workspace storage
+## Worker and project storage
 
-Generated project files are stored in a private Backblaze B2 bucket, not committed to this worker repository.
+This repository contains the worker source code and its GitHub Actions workflows. It does **not** store durable task execution state or generated project files in Git.
 
-- Worker code, GitHub Actions workflows, and task execution state remain in this repository.
-- Project files are restored from and published to B2 at `projects/{project_id}/workspace/`.
-- The B2 workspace uses S3-compatible object storage, content-addressed objects, and a manifest published last. A failed upload cannot publish a partially written workspace snapshot.
-- Each GitHub Actions relay restores the same project workspace before planning, building, recovery, coherence checks, or end-to-end verification.
-- Worker Git commits are restricted to `state.json` and `state/`; generated project deliverables are outside the checkout in the runner temporary directory.
+- Worker code and workflow definitions remain in this repository.
+- Durable task checkpoints and audit history are stored in the private Backblaze B2 bucket under `projects/{project_id}/state/`.
+- Generated project files are stored separately under `projects/{project_id}/workspace/`.
+- Each GitHub Actions relay loads its task checkpoint from B2 and restores the project workspace from B2 before continuing.
+- Local `state.json` and `state/` files may be written during a runner execution for diagnostics/compatibility, but they are ignored by Git and are never used as recovery sources. B2 is authoritative.
+- The worker does not commit runtime state to GitHub.
 
-### Backblaze B2 configuration
+## Backblaze B2 configuration
 
 The configured bucket is private:
 
@@ -28,7 +29,15 @@ Add these repository Actions secrets in **Settings → Secrets and variables →
 | `B2_ACCESS_KEY_ID` | Backblaze application key ID |
 | `B2_SECRET_ACCESS_KEY` | Backblaze application key |
 
-The workflow supplies the non-secret endpoint, bucket, region, and prefix. The application key must remain restricted to the `mainboss-workspaces` bucket with Read and Write access. Do not put credentials in task payloads, project files, repository files, or workflow YAML.
+The workflow supplies the non-secret endpoint, bucket, region, and prefix. The application key must be restricted to the `mainboss-workspaces` bucket with Read and Write access. Do not put credentials in task payloads, project files, repository files, or workflow YAML.
+
+### Checkpoint layout
+
+- Immutable task snapshots: `projects/{project_id}/state/tasks/{task_id}/snapshots/{sha256}.json`
+- Per-task current pointer: `projects/{project_id}/state/tasks/{task_id}/current.json`
+- Project current pointer: `projects/{project_id}/state/current.json`
+
+A snapshot is uploaded and verified before its pointers are updated. The worker validates the task/project identity and snapshot SHA-256 digest when loading. `continue_loop` and `resume_blocked` load the requested task directly from B2; they do not fall back to Git-tracked or runner-local state.
 
 ### Project identity
 
@@ -38,7 +47,7 @@ The future authenticated application/backend must derive the project ID from the
 
 The current worker uses one writer per project at a time. Do not dispatch the same project ID concurrently to multiple worker repositories; cross-agent locking/conditional manifest updates are not implemented yet.
 
-### Workspace safety and limits
+## Workspace safety and limits
 
 - Reject absolute paths, traversal, symlinks, and file/directory path collisions.
 - Reject environment secrets, credential files, and private-key formats. Safe templates such as `.env.example` are allowed.
@@ -49,15 +58,13 @@ The current worker uses one writer per project at a time. Do not dispatch the sa
 - The manifest is updated only after all new content objects have uploaded successfully.
 - Superseded content-addressed objects are cleaned up after the new manifest is committed.
 
-Task execution state and audit history remain in the worker repository for now. Moving task state to a database is a separate backend integration milestone.
+## Validation
 
-### Validation
-
-The B2 adapter tests use a fake S3-compatible client. They validate restore/publish round trips, manifest integrity, project isolation, traversal and symlink rejection, secret-file rejection, file deletion, and path-conflict handling. They do not contact a live Backblaze account or consume LLM credits.
+Unit tests cover checkpoint integrity, project/task isolation, recovery reconciliation, and workspace safety. The B2 cross-run smoke workflow also verifies that a checkpoint written in one GitHub Actions run can be recovered in a separate run, including completed/pending steps, history, and budgets. The live cross-run test uses isolated smoke-test object keys and deletes them after verification.
 
 Run locally:
 
 ```bash
-python -m py_compile worker_loop.py b2_workspace.py
+python -m py_compile worker_loop.py b2_task_state.py b2_workspace.py
 python -m unittest discover -s tests -v
 ```
