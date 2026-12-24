@@ -11,9 +11,7 @@ class WorkflowRuntimeContractTests(unittest.TestCase):
             "actions/checkout@v5": 5,
             "actions/setup-python@v5": 5,
             "Install tools": 10,
-            "Configure git identity": 2,
             "Run worker": 80,
-            "Commit state (always)": 5,
             "Upload observability bundle": 5,
             "Finalize report metadata": 2,
             "Continue loop": 5,
@@ -30,8 +28,8 @@ class WorkflowRuntimeContractTests(unittest.TestCase):
     def test_worker_budget_leaves_time_for_setup_and_finalization(self):
         workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
         self.assertIn("MAX_RUN_SECONDS: '4500'", workflow)
-        # Longest path: setup (22m) + worker (80m) + state/artifact/finalize/dispatch (17m).
-        self.assertLessEqual(5 + 5 + 10 + 2 + 80 + 5 + 5 + 2 + 5, 120)
+        # Longest path: setup (20m) + worker (80m) + artifact/finalize/dispatch (17m).
+        self.assertLessEqual(5 + 5 + 10 + 80 + 5 + 2 + 5 + 5, 120)
 
     def test_install_network_operations_have_explicit_bounds(self):
         workflow = Path(".github/workflows/agent.yml").read_text(encoding="utf-8")
